@@ -71,7 +71,7 @@ export default async function BlogPost({ params }: PageProps) {
         })}
       />
       <article className="py-16">
-        <TextLink href="/blog" arrow="back">
+        <TextLink href="/blog" arrow="back" className="no-print">
           Back to writing
         </TextLink>
 
@@ -97,7 +97,7 @@ export default async function BlogPost({ params }: PageProps) {
 
         <hr className="my-8 border-border" />
 
-        <div className="prose prose-neutral prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:text-accent prose-a:no-underline prose-a:hover:text-accent-hover prose-blockquote:border-accent-decor prose-blockquote:not-italic">
+        <div className="prose prose-lg max-w-none prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:inline-link prose-blockquote:not-italic">
           <MDXRemote
             source={post.content}
             components={mdxComponents}

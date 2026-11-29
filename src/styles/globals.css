@@ -6,7 +6,8 @@
 @source not "../../*.md";
 
 /* Dark only applies on screen: printing from the dark theme gives the light
-   palette (dark text on white paper), including prose-invert on posts. */
+   palette (dark text on white paper), including the article prose, which
+   reads its colours from the same tokens. */
 @custom-variant dark {
   @media not print {
     &:where(.dark, .dark *) {
@@ -163,6 +164,26 @@
     width: max(100%, 44px);
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
+  }
+}
+
+/* Link inside running text (SC 1.4.1: colour alone can't mark a link). Accent
+   text with a 1px accent-decor underline 4px below the baseline; on hover both
+   go to accent-hover. Standalone links (nav, footer, buttons, TextLink, post
+   card titles) don't use it. */
+@utility inline-link {
+  color: var(--color-accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-accent-decor);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition:
+    color var(--transition-duration-fast) var(--ease-standard),
+    text-decoration-color var(--transition-duration-fast) var(--ease-standard);
+
+  &:hover {
+    color: var(--color-accent-hover);
+    text-decoration-color: var(--color-accent-hover);
   }
 }
 
@@ -416,6 +437,55 @@
 }
 
 /* =========================================================================
+ * Article prose. The typography plugin reads its colours from --tw-prose-*
+ * variables. Mapping them to the semantic tokens gives both themes from one
+ * set of values, so the post page needs no prose-neutral or prose-invert.
+ * Links are styled by prose-a:inline-link on the post page.
+ *
+ * Unlayered on purpose: the plugin emits its .prose defaults into the
+ * utilities layer, which beats this file's components layer. Unlayered rules
+ * beat every layer.
+ * ======================================================================= */
+.prose {
+  --tw-prose-body: var(--color-text-primary);
+  --tw-prose-headings: var(--color-text-primary);
+  --tw-prose-lead: var(--color-text-secondary);
+  --tw-prose-links: var(--color-accent);
+  --tw-prose-bold: var(--color-text-primary);
+  --tw-prose-counters: var(--color-accent); /* digits are text: accent-decor is 3.05:1 in light */
+  --tw-prose-bullets: var(--color-accent-decor);
+  --tw-prose-hr: var(--color-border);
+  --tw-prose-quotes: var(--color-text-secondary);
+  --tw-prose-quote-borders: var(--color-accent-decor);
+  --tw-prose-captions: var(--color-text-tertiary);
+  --tw-prose-kbd: var(--color-text-primary);
+  --tw-prose-code: var(--color-on-accent-subtle);
+  --tw-prose-pre-code: var(--color-inverse-text);
+  --tw-prose-pre-bg: var(--color-inverse-surface);
+  --tw-prose-th-borders: var(--color-border);
+  --tw-prose-td-borders: var(--color-border);
+}
+
+/* Inline code: a small accent-subtle tile with no backticks. Code inside a
+   pre keeps the block's own colours. */
+.prose :where(:not(pre) > code) {
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-subtle);
+  padding-inline: calc(var(--spacing) * 1);
+}
+
+.prose :where(:not(pre) > code)::before,
+.prose :where(:not(pre) > code)::after {
+  content: none;
+}
+
+/* DM Serif Display has one weight (400). Any heavier weight is faked bold.
+   Table headings share the heading font, so they get the same weight. */
+.prose :where(h1, h2, h3, h4, th, h1 strong, h2 strong, h3 strong, h4 strong) {
+  font-weight: 400;
+}
+
+/* =========================================================================
  * Motion. Fade and move only (opacity and transform), plus grid-row height
  * for panels that open. Entrances play once and nothing loops, except the
  * optional "Currently" dot. All movement lives inside no-preference, so
@@ -564,7 +634,12 @@
 /* Windows High Contrast and other forced-colour modes drop backgrounds and
    shadows, which would hide the active nav underline, the Experience rail and
    the filled nodes. Draw them with system colours instead. Focus rings are
-   outlines, so they already survive. */
+   outlines, so they already survive.
+
+   Tags, the Substack pill and the contact band are shapes made by a fill alone.
+   They carry a transparent 1px outline (outline outline-1 outline-transparent)
+   that is invisible in the normal themes and drawn by the system here. An
+   outline takes no layout space and follows border-radius. */
 @media (forced-colors: active) {
   /* Decorative dots (highlight bullets, "Currently", empty state) */
   .bg-accent-decor {
@@ -606,18 +681,29 @@
   .press {
     border: 1px solid ButtonText;
   }
+
+  /* Disabled (and loading) buttons keep their edge but read as inactive */
+  .press:disabled,
+  .press[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
 
-/* Print styles for CV page. The dark tokens are screen only, so print gets
-   the light palette in either theme. next-themes sets an inline
-   color-scheme on <html>, which !important overrides. */
+/* Print. The dark tokens are screen only, so print gets the light palette in
+   either theme. next-themes sets an inline color-scheme on <html>, which
+   !important overrides. Browsers drop backgrounds when printing, so anything
+   made by a fill alone is redrawn as an outline. */
 @media print {
   :root {
     color-scheme: light !important;
   }
 
-  header,
+  /* The site header is .header; a bare header element (the post's own title,
+     date and tags) must still print. */
+  .header,
   footer,
+  .skip-link,
   .no-print {
     display: none !important;
   }
@@ -627,5 +713,83 @@
     color: black;
     font-size: 12pt;
     line-height: 1.4;
+  }
+
+  /* A section that never scrolled into view still prints, fully visible */
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  /* Experience rail: drawn in full, with every node reached. The rail and
+     nodes are fills, so ask the browser to print them. */
+  .experience-timeline {
+    --rail-fill: 1 !important;
+  }
+
+  .experience-rail,
+  .experience-rail-fill,
+  .experience-node {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .experience-entry .experience-node {
+    background-color: var(--color-accent-decor);
+  }
+
+  /* Tags and the Substack pill: an outline instead of a fill */
+  .tag {
+    outline-color: var(--color-border-strong);
+    background: none;
+  }
+
+  /* Code blocks: the dark fill would be dropped and leave pale text on white */
+  .prose pre {
+    border: 1px solid var(--color-border-strong);
+    background: none;
+    color: var(--color-text-primary);
+  }
+
+  /* Contact band: an outlined box with dark text, kept on one page. The
+     LinkedIn button prints as its address (ContactBand supplies the text). */
+  #contact {
+    outline-color: var(--color-border-strong);
+    background: var(--color-surface);
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  #contact h2 {
+    color: var(--color-text-primary);
+  }
+
+  #contact p {
+    color: var(--color-text-primary);
+  }
+
+  #contact .press {
+    min-height: 0;
+    border: 0;
+    background: none;
+    padding: 0;
+    box-shadow: none;
+    color: var(--color-text-primary);
+  }
+
+  /* CV: a role (or degree) never splits across pages, and a heading stays
+     with what follows it */
+  .resume-section-body > div > div {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
   }
 }

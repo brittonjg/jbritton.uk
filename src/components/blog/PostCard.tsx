@@ -38,7 +38,7 @@ export default function PostCard({ post, headingLevel: Heading = "h2" }: PostCar
       <div className="flex items-start justify-between gap-3">
         <Heading className="font-display text-title-post text-text-primary">{title}</Heading>
         {post.source === "substack" && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-subtle px-3 py-1 text-tag text-on-accent-subtle">
+          <span className="tag inline-flex shrink-0 items-center gap-1 rounded-full outline outline-1 outline-transparent bg-accent-subtle px-3 py-1 text-tag text-on-accent-subtle">
             Substack
             <svg
               xmlns="http://www.w3.org/2000/svg"
