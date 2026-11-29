@@ -280,8 +280,8 @@ describe("getAllBlogPosts", () => {
 
     const posts = await getAllBlogPosts(MISSING_DIR);
     expect(posts).toHaveLength(1);
-    expect(posts[0].source).toBe("substack");
-    expect(posts[0].title).toBe("Substack Post");
+    expect(posts[0]?.source).toBe("substack");
+    expect(posts[0]?.title).toBe("Substack Post");
   });
 
   it("merges and sorts mixed posts by date descending", async () => {

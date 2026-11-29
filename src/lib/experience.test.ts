@@ -21,7 +21,8 @@ function withField(path: Path, value: unknown): unknown {
   for (const key of path.slice(0, -1)) {
     node = node[key] as Record<string | number, unknown>;
   }
-  const last = path[path.length - 1];
+  const last = path.at(-1);
+  if (last === undefined) throw new Error("withField needs a non-empty path");
   if (value === REMOVE) delete node[last];
   else node[last] = value;
   return data;
@@ -71,8 +72,8 @@ describe("validateExperience", () => {
       ],
       education: [],
     });
-    expect(data.roles[0].company).toEqual({ name: "Co", url: undefined, logo: undefined });
-    expect(data.roles[0].endDate).toBeUndefined();
+    expect(data.roles[0]?.company).toEqual({ name: "Co", url: undefined, logo: undefined });
+    expect(data.roles[0]?.endDate).toBeUndefined();
   });
 
   it.each([
@@ -106,7 +107,8 @@ describe("validateExperience", () => {
 describe("getRoleKey", () => {
   it("differs for two roles at one company that start in the same month", () => {
     const base = getExperience().roles[0];
-    const a = { ...base, title: "Engineer" };
+    if (!base) throw new Error("experience.json has no roles");
+    const a ={ ...base, title: "Engineer" };
     const b = { ...base, title: "Tech Lead" };
     expect(getRoleKey(a)).not.toBe(getRoleKey(b));
   });

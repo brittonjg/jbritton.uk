@@ -27,6 +27,8 @@ export default function LiveDuration({ startDate, initial }: LiveDurationProps) 
 
   if (monthKey === null) return <>{initial}</>;
 
-  const now = new Date(Math.floor(monthKey / 12), monthKey % 12);
+  // getDuration reads UTC fields, so build the date in UTC. A local date would
+  // fall in the previous month's UTC for visitors ahead of UTC.
+  const now = new Date(Date.UTC(Math.floor(monthKey / 12), monthKey % 12));
   return <>{getDuration(startDate, undefined, now)}</>;
 }

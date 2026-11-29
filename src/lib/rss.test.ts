@@ -6,6 +6,13 @@ async function load() {
   return (await import("./rss")).getSubstackPosts;
 }
 
+/** The excerpt of the first post the feed produces. */
+async function firstExcerpt(): Promise<string> {
+  const [post] = await (await load())();
+  if (!post) throw new Error("expected the feed to produce a post");
+  return post.excerpt;
+}
+
 interface ItemXml {
   title?: string;
   link?: string;
@@ -104,7 +111,9 @@ describe("getSubstackPosts: parsing", () => {
     await (await load())();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("fetch was not called");
+    const [url, init] = call;
     expect(url).toBe("https://brittonj.substack.com/feed");
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(timeout).toHaveBeenCalledWith(8_000);
@@ -170,14 +179,14 @@ describe("getSubstackPosts: invalid items", () => {
     respondWith(feed([{ ...GOOD, description: undefined }]));
     const posts = await (await load())();
     expect(posts).toHaveLength(1);
-    expect(posts[0].excerpt).toBe("");
+    expect(posts[0]?.excerpt).toBe("");
   });
 });
 
 describe("getSubstackPosts: excerpt", () => {
   it("leaves a short excerpt alone", async () => {
     respondWith(feed([{ ...GOOD, description: "Short and sweet." }]));
-    expect((await (await load())())[0].excerpt).toBe("Short and sweet.");
+    expect(await firstExcerpt()).toBe("Short and sweet.");
   });
 
   it("truncates at a word boundary, adds an ellipsis and stays within 200 characters", async () => {
@@ -185,7 +194,7 @@ describe("getSubstackPosts: excerpt", () => {
     const description = words.join(" ");
     respondWith(feed([{ ...GOOD, description }]));
 
-    const { excerpt } = (await (await load())())[0];
+    const excerpt = await firstExcerpt();
 
     expect(excerpt.length).toBeLessThanOrEqual(200);
     expect(excerpt.endsWith("…")).toBe(true);
@@ -198,20 +207,20 @@ describe("getSubstackPosts: excerpt", () => {
   it("doesn't leave trailing punctuation before the ellipsis", async () => {
     const description = `${"word ".repeat(38)}end, and then it goes on for a good while longer than the limit allows`;
     respondWith(feed([{ ...GOOD, description }]));
-    const { excerpt } = (await (await load())())[0];
+    const excerpt = await firstExcerpt();
     expect(excerpt).not.toMatch(/[,;:.\s]…$/);
   });
 
   it("hard-cuts a single word that is longer than the limit", async () => {
     respondWith(feed([{ ...GOOD, description: "A".repeat(300) }]));
-    const { excerpt } = (await (await load())())[0];
+    const excerpt = await firstExcerpt();
     expect(excerpt).toBe(`${"A".repeat(199)}…`);
     expect(excerpt).toHaveLength(200);
   });
 
   it("collapses whitespace and newlines", async () => {
     respondWith(feed([{ ...GOOD, description: "one\n\n  two\tthree" }]));
-    expect((await (await load())())[0].excerpt).toBe("one two three");
+    expect(await firstExcerpt()).toBe("one two three");
   });
 });
 

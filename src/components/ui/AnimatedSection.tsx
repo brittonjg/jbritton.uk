@@ -22,8 +22,13 @@ function flushQueue() {
   const sections = queue;
   queue = [];
   const viewportHeight = window.innerHeight;
-  const belowFold = sections.map(({ el }) => el.getBoundingClientRect().top >= viewportHeight);
-  sections.forEach(({ decide }, i) => decide(belowFold[i]));
+  // Measure every section before deciding any: a decision adds a class, which
+  // would force a fresh layout for the next measurement.
+  const measured = sections.map(({ el, decide }) => ({
+    decide,
+    belowFold: el.getBoundingClientRect().top >= viewportHeight,
+  }));
+  for (const { decide, belowFold } of measured) decide(belowFold);
 }
 
 function queueSection(section: QueuedSection) {
@@ -59,7 +64,7 @@ export default function AnimatedSection({ children, className }: AnimatedSection
 
         observer = new IntersectionObserver(
           ([entry]) => {
-            if (entry.isIntersecting) {
+            if (entry?.isIntersecting) {
               el.classList.add("is-revealed");
               observer?.disconnect();
             }

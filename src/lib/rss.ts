@@ -1,3 +1,5 @@
+import "server-only";
+
 const SUBSTACK_URL = "https://brittonj.substack.com/feed";
 const SUBSTACK_HOST = "brittonj.substack.com";
 const FETCH_TIMEOUT_MS = 8_000;

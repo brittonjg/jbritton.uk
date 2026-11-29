@@ -1,3 +1,4 @@
+import "server-only";
 import experienceData from "@/content/experience.json";
 import { parseDate } from "@/lib/dates";
 import type { Education, ExperienceData, Role } from "@/types/experience";
