@@ -53,7 +53,7 @@ export default function RootLayout({
     <html lang="en" className={`${quicksand.variable} ${dmSerif.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <SkipLink />
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <div className="flex min-h-screen flex-col">
             <Header />
             <main id="main-content" className="flex-1">{children}</main>

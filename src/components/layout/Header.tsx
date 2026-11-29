@@ -27,10 +27,22 @@ function isActive(pathname: string, href: string) {
 export default function Header() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const scrolled = useSyncExternalStore(subscribeToScroll, getScrolled, getServerScrolled);
 
-  // Escape closes the menu and returns focus to the menu button.
+  // A route change closes the menu. Adjusting state while rendering (rather
+  // than in an effect) avoids painting one frame with the old menu state.
+  if (pathname !== menuPathname) {
+    setMenuPathname(pathname);
+    setMenuOpen(false);
+  }
+
+  const closeMenu = () => setMenuOpen(false);
+
+  // While the menu is open: Escape closes it and returns focus to the menu
+  // button; a press anywhere outside the header closes it too.
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -39,8 +51,17 @@ export default function Header() {
         menuButtonRef.current?.focus();
       }
     };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [menuOpen]);
 
   // Widening past the mobile breakpoint closes the menu. 40rem is Tailwind's
@@ -54,19 +75,23 @@ export default function Header() {
 
   return (
     <header
+      ref={headerRef}
       className={`header sticky top-0 z-50 border-b border-border bg-surface/90 backdrop-blur-md ${
         scrolled ? "is-scrolled" : ""
       } ${menuOpen ? "is-menu-open" : ""}`}
     >
       {/*
         One row of flex items. The source order (mark, menu button, nav, call
-        to action, theme toggle) gives a sensible Tab order at every width:
-        from the menu button, Tab goes straight into the open panel. The
-        order-* classes only change where things sit visually.
+        to action, theme toggle) keeps Tab order sensible at every width from
+        sm up, and from the menu button Tab goes straight into the open panel.
+        The order-* classes only change where things sit visually; below sm
+        the visual order differs from the Tab order (WCAG 2.4.3), which is
+        still open.
       */}
       <div className="mx-auto flex max-w-reading flex-wrap items-center gap-x-2 px-6">
         <Link
           href="/"
+          onClick={closeMenu}
           className="order-1 inline-flex h-17 min-w-11 items-center justify-center font-display text-mark text-text-primary hover:text-accent sm:mr-4"
         >
           JB
@@ -97,7 +122,7 @@ export default function Header() {
                     <Link
                       href={item.href}
                       aria-current={current ? "page" : active ? "true" : undefined}
-                      onClick={() => setMenuOpen(false)}
+                      onClick={closeMenu}
                       className={`group/nav inline-flex min-h-11 min-w-11 items-center justify-start text-nav transition-colors duration-fast hover:text-accent sm:justify-center ${
                         active ? "text-accent" : "text-text-secondary"
                       }`}
@@ -119,7 +144,7 @@ export default function Header() {
         </MobileMenu>
 
         <div className="order-2 ml-auto sm:order-3 sm:ml-0">
-          <Button href="/#contact" size="sm">
+          <Button href="/#contact" size="sm" onClick={closeMenu}>
             Get in touch
           </Button>
         </div>

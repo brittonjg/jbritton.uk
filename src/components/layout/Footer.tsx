@@ -20,6 +20,7 @@ export default function Footer() {
                 className="inline-flex min-h-11 items-center text-nav text-text-secondary transition-colors duration-fast hover:text-accent"
               >
                 {link.name}
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
           ))}

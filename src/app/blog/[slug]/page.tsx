@@ -97,7 +97,7 @@ export default async function BlogPost({ params }: PageProps) {
 
         <hr className="my-8 border-border" />
 
-        <div className="prose prose-neutral prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:text-accent prose-a:no-underline hover:prose-a:text-accent-hover prose-blockquote:border-accent-decor prose-blockquote:not-italic">
+        <div className="prose prose-neutral prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:text-accent prose-a:no-underline prose-a:hover:text-accent-hover prose-blockquote:border-accent-decor prose-blockquote:not-italic">
           <MDXRemote
             source={post.content}
             components={mdxComponents}

@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Tailwind scans every file it can find for class names. Docs that quote a
+   class (CLAUDE.md does) would otherwise generate CSS for it. */
+@source not "../../*.md";
+
 /* Dark only applies on screen: printing from the dark theme gives the light
    palette (dark text on white paper), including prose-invert on posts. */
 @custom-variant dark {
@@ -252,131 +256,161 @@
 /* =========================================================================
  * Component styles that need selectors utilities can't express cleanly.
  * Names match the components that use them.
+ *
+ * They live in @layer components, so a utility passed through className
+ * (layer: utilities) overrides them, as it should. Two kinds of rule stay
+ * unlayered further down because they must beat utilities: the .press and
+ * .lift states and the entrance animations (inside prefers-reduced-motion:
+ * no-preference), and the reduced-motion, forced-colours and print blocks.
  * ======================================================================= */
 
-/* SkipLink: parked above the viewport (not display: none) until focused */
-.skip-link {
-  position: fixed;
-  top: 12px;
-  left: 16px;
-  z-index: 100;
-  transform: translateY(calc(-100% - 24px));
-}
+@layer components {
+  /* SkipLink: parked above the viewport (not display: none) until focused */
+  .skip-link {
+    position: fixed;
+    top: 12px;
+    left: 16px;
+    z-index: 100;
+    transform: translateY(calc(-100% - 24px));
+  }
 
-.skip-link:focus-visible,
-.skip-link:focus {
-  transform: none;
-}
+  .skip-link:focus-visible,
+  .skip-link:focus {
+    transform: none;
+  }
 
-/* Header: shadow-header once the page has scrolled past 8px */
-.header {
-  transition: box-shadow var(--transition-duration-base) var(--ease-standard);
-}
+  /* Header: shadow-header once the page has scrolled past 8px */
+  .header {
+    transition: box-shadow var(--transition-duration-base) var(--ease-standard);
+  }
 
-.header.is-scrolled {
-  box-shadow: var(--shadow-header);
-}
+  .header.is-scrolled {
+    box-shadow: var(--shadow-header);
+  }
 
-.header.is-menu-open {
-  box-shadow: var(--shadow-raised);
-}
+  .header.is-menu-open {
+    box-shadow: var(--shadow-raised);
+  }
 
-/* MobileMenu: below the sm breakpoint (40rem, 640px at the default text
-   size) the shared nav collapses into a panel that opens with a grid-row
-   transition. From sm up it sits inline in the header. The breakpoint comes
-   from Tailwind's --breakpoint-sm, so it moves with the visitor's text size
-   exactly as the sm: utilities in the markup do. */
-.mobile-menu {
-  @variant max-sm {
-    display: grid;
-    grid-template-rows: 0fr;
-    visibility: hidden;
-    transition:
-      grid-template-rows var(--transition-duration-base) var(--ease-standard),
-      visibility 0s linear var(--transition-duration-base);
-
-    &.is-open {
-      grid-template-rows: 1fr;
-      visibility: visible;
+  /* MobileMenu: below the sm breakpoint (40rem, 640px at the default text
+     size) the shared nav collapses into a panel that opens with a grid-row
+     transition. From sm up it sits inline in the header. The breakpoint comes
+     from Tailwind's --breakpoint-sm, so it moves with the visitor's text size
+     exactly as the sm: utilities in the markup do. */
+  .mobile-menu {
+    @variant max-sm {
+      display: grid;
+      grid-template-rows: 0fr;
+      visibility: hidden;
       transition:
         grid-template-rows var(--transition-duration-base) var(--ease-standard),
-        visibility 0s;
+        visibility 0s linear var(--transition-duration-base);
+
+      &.is-open {
+        grid-template-rows: 1fr;
+        visibility: visible;
+        transition:
+          grid-template-rows var(--transition-duration-base) var(--ease-standard),
+          visibility 0s;
+      }
+
+      & > * {
+        min-height: 0;
+        overflow: hidden;
+      }
+    }
+  }
+
+  /* Collapsible: grid-row open/close for "Show more". HighlightDisclosure
+     renders .collapsible-pending in the server HTML and until it hydrates: it
+     collapses the extra bullets when scripting is on (so the page doesn't jump
+     when React takes over) and leaves them all shown when it is off. */
+  .collapsible {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--transition-duration-base) var(--ease-standard);
+  }
+
+  .collapsible.is-open {
+    grid-template-rows: 1fr;
+  }
+
+  /* A find-in-page reveal opens with no transition, so the browser scrolls to
+     the match at its final position */
+  .collapsible[data-instant] {
+    transition: none;
+  }
+
+  .collapsible > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (scripting: enabled) {
+    .collapsible-pending {
+      display: grid;
+      grid-template-rows: 0fr;
     }
 
-    & > * {
+    .collapsible-pending > * {
       min-height: 0;
       overflow: hidden;
     }
   }
-}
 
-/* Collapsible: grid-row open/close for "Show more" */
-.collapsible {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--transition-duration-base) var(--ease-standard);
-}
-
-.collapsible.is-open {
-  grid-template-rows: 1fr;
-}
-
-.collapsible > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* TextLink arrow nudge: 3px in the arrow's direction */
-.text-link-arrow {
-  display: inline-block;
-  transition: transform var(--transition-duration-fast) var(--ease-standard);
-}
-
-.text-link:hover .text-link-arrow {
-  transform: translateX(3px);
-}
-
-.text-link:hover .text-link-arrow.is-back {
-  transform: translateX(-3px);
-}
-
-/* ExperienceEntry rail. The ol carries --rail-fill (0 to 1, i.e. 0–100%),
-   set from scroll position by ExperienceTimeline. */
-.experience-timeline {
-  --rail-x: 0.5rem; /* centre of the 16px rail column */
-  --rail-fill: 0;
-  position: relative;
-}
-
-.experience-timeline {
-  @variant sm {
-    --rail-x: calc(6.5rem + 1rem + 0.75rem); /* dates + gap + half rail */
+  /* TextLink arrow nudge: 3px in the arrow's direction */
+  .text-link-arrow {
+    display: inline-block;
+    transition: transform var(--transition-duration-fast) var(--ease-standard);
   }
-}
 
-.experience-rail,
-.experience-rail-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--rail-x);
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: 9999px;
-}
+  .text-link:hover .text-link-arrow {
+    transform: translateX(3px);
+  }
 
-.experience-rail-fill {
-  transform: translateX(-50%) scaleY(var(--rail-fill));
-  transform-origin: top;
-}
+  .text-link:hover .text-link-arrow.is-back {
+    transform: translateX(-3px);
+  }
 
-/* Experience entry node: outlined until the rail reaches it */
-.experience-node {
-  transition: background-color var(--transition-duration-base) var(--ease-standard);
-}
+  /* ExperienceEntry rail. The ol carries --rail-fill (0 to 1, i.e. 0–100%),
+     set from scroll position by ExperienceTimeline. */
+  .experience-timeline {
+    --rail-x: 0.5rem; /* centre of the 16px rail column */
+    --rail-fill: 0;
+    position: relative;
+  }
 
-.experience-entry.is-reached .experience-node {
-  background-color: var(--color-accent-decor);
+  .experience-timeline {
+    @variant sm {
+      --rail-x: calc(6.5rem + 1rem + 0.75rem); /* dates + gap + half rail */
+    }
+  }
+
+  .experience-rail,
+  .experience-rail-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--rail-x);
+    width: 2px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+  }
+
+  .experience-rail-fill {
+    transform: translateX(-50%) scaleY(var(--rail-fill));
+    transform-origin: top;
+  }
+
+  /* Experience entry node: outlined until the rail reaches it */
+  .experience-node {
+    background-color: var(--color-background);
+    transition: background-color var(--transition-duration-base) var(--ease-standard);
+  }
+
+  .experience-entry.is-reached .experience-node {
+    background-color: var(--color-accent-decor);
+  }
 }
 
 /* =========================================================================
@@ -394,15 +428,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -427,20 +452,22 @@
   }
 }
 
-/* Portrait ring: r 87 in a 176 viewBox, 8px outside the 160px photo.
-   Rotated -90deg so the stroke starts at the top. */
-.hero-ring {
-  position: absolute;
-  inset: -5%; /* 176 / 160 = 110% */
-  width: 110%;
-  height: 110%;
-  transform: rotate(-90deg);
-  pointer-events: none;
-}
+@layer components {
+  /* Portrait ring: r 87 in a 176 viewBox, 8px outside the 160px photo.
+     Rotated -90deg so the stroke starts at the top. */
+  .hero-ring {
+    position: absolute;
+    inset: -5%; /* 176 / 160 = 110% */
+    width: 110%;
+    height: 110%;
+    transform: rotate(-90deg);
+    pointer-events: none;
+  }
 
-.hero-ring circle {
-  stroke-dasharray: 547;
-  stroke-dashoffset: 0; /* fully drawn if the animation never runs */
+  .hero-ring circle {
+    stroke-dasharray: 547;
+    stroke-dashoffset: 0; /* fully drawn if the animation never runs */
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

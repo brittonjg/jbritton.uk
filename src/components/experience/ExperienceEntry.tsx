@@ -22,7 +22,7 @@ export default function ExperienceEntry({ role, isCurrent = false }: ExperienceE
         className="relative z-10 col-start-1 row-start-1 flex justify-center pt-1 sm:col-start-2"
       >
         <span
-          className={`experience-node size-3 rounded-full border-2 border-accent-decor bg-background ${
+          className={`experience-node size-3 rounded-full border-2 border-accent-decor ${
             isCurrent ? "ring-4 ring-accent-subtle" : ""
           }`}
         />

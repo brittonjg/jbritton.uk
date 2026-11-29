@@ -1,6 +1,7 @@
 import { cvPdfPath, siteConfig } from "@/lib/constants";
 import SocialLinks from "@/components/ui/SocialLinks";
 import Button from "@/components/ui/Button";
+import { DownloadIcon } from "@/components/ui/icons";
 
 /** Portrait files from scripts/generate-portrait.mjs (1x, 2x and 3x widths). */
 const portraitWidths = [160, 320, 480];
@@ -67,6 +68,7 @@ export default function Hero() {
           className="tap-target text-accent hover:text-accent-hover"
         >
           {siteConfig.company}
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </p>
       <p className="hero-enter mt-3 max-w-lg text-body-large text-balance text-text-secondary" style={enter(3)}>
@@ -81,19 +83,7 @@ export default function Hero() {
       >
         <Button href="/#contact">Get in touch</Button>
         <Button href={cvPdfPath} variant="secondary" download>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-4"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-          </svg>
+          <DownloadIcon className="size-4" />
           Download CV
         </Button>
       </div>
