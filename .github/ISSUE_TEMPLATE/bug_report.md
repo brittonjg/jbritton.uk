@@ -1,38 +1,41 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something on jbritton.uk looks wrong or doesn't work
 title: ''
-labels: ''
+labels: bug
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What's wrong**
+A short description of what you saw.
 
-**To Reproduce**
-Steps to reproduce the behavior:
+**Page**
+The URL, for example `https://jbritton.uk/blog` (or a preview link from a pull request).
+
+**Steps to reproduce**
 1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+2. Do '...'
+3. See the problem
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**What you expected**
+What should have happened instead.
 
 **Screenshots**
-If applicable, add screenshots to help explain your problem.
+Add one if it helps, especially for layout or colour problems.
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
+**Browser and device**
+ - Browser and version: [e.g. Safari 19, Firefox 140]
+ - OS: [e.g. macOS 27, Android 16]
+ - Device and screen width: [e.g. laptop 1440px, phone 390px]
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+**Settings that may matter**
+ - Theme: light / dark / system
+ - Reduced motion, high contrast or a larger text size turned on?
+ - JavaScript off?
 
-**Additional context**
-Add any other context about the problem here.
+**Checks (if you're fixing it)**
+`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass, and the output in `out/` looks right.
+
+**Anything else**
+Console errors, a failing request, or when it started.

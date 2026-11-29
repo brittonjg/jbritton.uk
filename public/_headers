@@ -1,32 +1,68 @@
 # Cloudflare reads this file at deploy (Workers static assets). Rules are
-# matched by path; a request gets the headers of every rule it matches.
+# matched by path; a request gets the headers of every rule it matches. When
+# two rules set the same header, Cloudflare joins the values with a comma, so a
+# rule that must replace a header first detaches it with `! Header-Name`.
 
 # Security headers for every response. The site takes no input and loads no
-# third-party scripts, so these cost nothing and close off framing, MIME
-# sniffing and referrer leaks.
-# - HSTS starts at 5 minutes. Once the site is confirmed fine over HTTPS only,
-#   raise it to `max-age=31536000; includeSubDomains`.
-# - The CSP covers framing and plugins only. A script-src policy is left out on
-#   purpose: the static export inlines scripts (React Server Components
-#   payloads, the next-themes script), so it would need trialling with
-#   Content-Security-Policy-Report-Only first.
+# third-party resources, so these cost nothing and close off framing, MIME
+# sniffing, referrer leaks and cross-origin embedding.
+#
+# - HSTS: one year. `includeSubDomains` is left out until every subdomain of
+#   jbritton.uk is confirmed to serve HTTPS; adding it earlier would lock
+#   visitors out of any that doesn't.
+# - COOP and CORP: `same-origin` keeps other sites from holding a reference to
+#   our windows or embedding our files. The share image overrides CORP below.
+# - CSP: an enforced fetch-directive policy. Everything the pages load comes
+#   from this origin: scripts, the stylesheet, self-hosted fonts and the
+#   portrait images (checked by grepping out/**/*.html for external origins).
+#     script-src and style-src include 'unsafe-inline' because the static
+#     export inlines scripts (the React Server Components payload,
+#     `self.__next_f.push(...)`, and the next-themes script) and a few style
+#     attributes. Without it the pages would not hydrate. Allowing them by hash
+#     isn't practical: the inline payload changes with every build. The rest
+#     of the policy still blocks third-party scripts, styles, images, fonts,
+#     connections, plugins, framing and base-tag injection.
+#     `data:` in img-src covers inlined image URIs.
 /*
-  Strict-Transport-Security: max-age=300
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   X-Frame-Options: DENY
-  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
 
 # Next.js puts a content hash in every file name under /_next/static/, so a
 # changed file always gets a new URL and these can be cached for a year.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Next.js writes the generated share images without a file extension, so tell
-# Cloudflare their content type explicitly.
+# Files that keep the same name when their content changes (the portrait set,
+# the CV PDF, the favicons and the share image) can't be `immutable`. Without
+# a rule, Cloudflare serves them with `max-age=0, must-revalidate`, so every
+# visit pays a round trip. These get a day fresh, then a week of
+# stale-while-revalidate: repeat visitors load them from cache and a replaced
+# file shows up within a day. The pages link the icons and share image with a
+# `?hash` query, so a changed one gets a new URL straight away; the day only
+# bounds direct requests such as /favicon.ico and the CV link.
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/pdf/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/favicon.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/icon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/apple-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Next.js writes the generated share image without a file extension, so tell
+# Cloudflare its content type explicitly. Social crawlers and link previews
+# fetch it from other origins, so it replaces the site-wide CORP value with
+# `cross-origin`.
 /opengraph-image
   Content-Type: image/png
-/twitter-image
-  Content-Type: image/png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
