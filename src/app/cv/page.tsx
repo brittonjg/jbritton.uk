@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Container from "@/components/layout/Container";
 import ResumeSection from "@/components/cv/ResumeSection";
 import DownloadButton from "@/components/cv/DownloadButton";
-import { getExperience, formatDateRange } from "@/lib/experience";
+import { getExperience } from "@/lib/experience";
+import { formatDateRange } from "@/lib/dates";
 import { siteConfig } from "@/lib/constants";
 
 export const metadata: Metadata = {

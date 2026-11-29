@@ -6,7 +6,8 @@ import Container from "@/components/layout/Container";
 import Tag from "@/components/ui/Tag";
 import TextLink from "@/components/ui/TextLink";
 import { mdxComponents } from "@/components/blog/mdx";
-import { getAllSlugs, getPostBySlug, formatDate } from "@/lib/blog";
+import { getAllSlugs, getPostBySlug } from "@/lib/blog";
+import { formatDate } from "@/lib/dates";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -14,8 +15,22 @@ interface PageProps {
 
 export const dynamicParams = false;
 
+/*
+ * Next fails a static export when generateStaticParams() returns [] ("at least
+ * one route must be generated"), which is the case while every post is a
+ * draft. So with no published posts we return one placeholder slug. It can't
+ * match a real post: slugs are [a-z0-9-]+, so getPostBySlug("_none") is null
+ * and the page renders notFound() (a noindex page at /blog/_none; the sitemap
+ * and the blog list never link it). Drafts get no page at all. Once a post is
+ * published the placeholder disappears.
+ */
+const NO_POSTS_PLACEHOLDER_SLUG = "_none";
+
 export function generateStaticParams() {
-  return getAllSlugs().map((slug) => ({ slug }));
+  const slugs = getAllSlugs();
+  return (slugs.length > 0 ? slugs : [NO_POSTS_PLACEHOLDER_SLUG]).map(
+    (slug) => ({ slug }),
+  );
 }
 
 export async function generateMetadata({

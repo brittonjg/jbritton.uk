@@ -1,5 +1,44 @@
-// Pure date helpers for experience data. Kept free of data imports so client
-// components can use them without bundling experience.json.
+// Pure date helpers. Kept free of data and `fs` imports so client components
+// can use them without bundling experience.json or Node modules.
+//
+// Everything is calendar-based and runs in UTC, so a build or a browser in any
+// timezone prints the same day and month.
+
+const PARTIAL_DATE = /^(\d{4})(?:-(\d{2}))?$/;
+const FULL_DATE = /^\d{4}-\d{2}-\d{2}(?:T[\w:.+-]+Z?)?$/;
+
+/**
+ * Parses `YYYY` or `YYYY-MM` to the first of that month, in UTC.
+ * Throws on anything else, including month 00 or 13.
+ */
+export function parseDate(dateStr: string): Date {
+  const match = PARTIAL_DATE.exec(dateStr);
+  if (!match) {
+    throw new Error(`Invalid date "${dateStr}": expected YYYY or YYYY-MM`);
+  }
+  const year = Number(match[1]);
+  const month = match[2] === undefined ? 1 : Number(match[2]);
+  if (month < 1 || month > 12) {
+    throw new Error(`Invalid date "${dateStr}": month must be 01 to 12`);
+  }
+  return new Date(Date.UTC(year, month - 1, 1));
+}
+
+/** Formats `YYYY-MM-DD` or an ISO 8601 timestamp as "15 June 2024". */
+export function formatDate(dateString: string): string {
+  const date = FULL_DATE.test(dateString) ? new Date(dateString) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    throw new Error(
+      `Invalid date "${dateString}": expected YYYY-MM-DD or an ISO 8601 timestamp`,
+    );
+  }
+  return date.toLocaleDateString("en-GB", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 export function formatDateRange(startDate: string, endDate?: string): string {
   const start = formatMonthYear(startDate);
@@ -8,17 +47,20 @@ export function formatDateRange(startDate: string, endDate?: string): string {
 }
 
 export function formatYearRange(startDate: string, endDate?: string): string {
-  const start = startDate.slice(0, 4);
-  const end = endDate ? endDate.slice(0, 4) : "Present";
+  const start = String(parseDate(startDate).getUTCFullYear());
+  const end = endDate ? String(parseDate(endDate).getUTCFullYear()) : "Present";
   return start === end ? start : `${start} – ${end}`;
 }
 
 export function formatMonthYear(dateStr: string): string {
+  const date = parseDate(dateStr);
   if (dateStr.length === 4) return dateStr;
 
-  const [year, month] = dateStr.split("-");
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /**
@@ -34,8 +76,8 @@ export function getDuration(
   const end = endDate ? parseDate(endDate) : now;
 
   let months =
-    (end.getFullYear() - start.getFullYear()) * 12 +
-    (end.getMonth() - start.getMonth());
+    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (end.getUTCMonth() - start.getUTCMonth());
 
   if (months < 1) months = 1;
 
@@ -45,10 +87,4 @@ export function getDuration(
   if (years === 0) return `${remainingMonths} mo`;
   if (remainingMonths === 0) return `${years} yr`;
   return `${years} yr ${remainingMonths} mo`;
-}
-
-function parseDate(dateStr: string): Date {
-  if (dateStr.length === 4) return new Date(parseInt(dateStr), 0);
-  const [year, month] = dateStr.split("-");
-  return new Date(parseInt(year), parseInt(month) - 1);
 }

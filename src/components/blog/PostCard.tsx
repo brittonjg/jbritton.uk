@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { BlogPost } from "@/types/blog";
-import { formatDate } from "@/lib/blog";
+import { formatDate } from "@/lib/dates";
 import Tag from "@/components/ui/Tag";
 
 interface PostCardProps {

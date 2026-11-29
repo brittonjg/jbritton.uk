@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Container from "@/components/layout/Container";
 import ExperienceTimeline from "@/components/experience/ExperienceTimeline";
 import ExperienceEntry from "@/components/experience/ExperienceEntry";
-import { getExperience } from "@/lib/experience";
+import { getExperience, getRoleKey } from "@/lib/experience";
 
 export const metadata: Metadata = {
   title: "Experience",
@@ -22,11 +22,11 @@ export default function ExperiencePage() {
         <h2 className="sr-only">Roles</h2>
         <div className="mt-12">
           <ExperienceTimeline>
-            {roles.map((role, index) => (
+            {roles.map((role) => (
               <ExperienceEntry
-                key={`${role.company.name}-${role.startDate}`}
+                key={getRoleKey(role)}
                 role={role}
-                isCurrent={index === 0 && !role.endDate}
+                isCurrent={!role.endDate}
               />
             ))}
           </ExperienceTimeline>
