@@ -8,6 +8,9 @@ import TextLink from "@/components/ui/TextLink";
 import { mdxComponents } from "@/components/blog/mdx";
 import { getAllSlugs, getPostBySlug } from "@/lib/blog";
 import { formatDate } from "@/lib/dates";
+import { createPageMetadata } from "@/lib/metadata";
+import JsonLd from "@/components/seo/JsonLd";
+import { blogPostingStructuredData } from "@/components/seo/structuredData";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -40,10 +43,14 @@ export async function generateMetadata({
   const post = getPostBySlug(slug);
   if (!post) return {};
 
-  return {
+  return createPageMetadata({
     title: post.frontmatter.title,
     description: post.frontmatter.excerpt,
-  };
+    path: `/blog/${slug}`,
+    type: "article",
+    publishedTime: post.frontmatter.date,
+    tags: post.frontmatter.tags,
+  });
 }
 
 export default async function BlogPost({ params }: PageProps) {
@@ -54,6 +61,15 @@ export default async function BlogPost({ params }: PageProps) {
 
   return (
     <Container>
+      <JsonLd
+        data={blogPostingStructuredData({
+          slug,
+          title: post.frontmatter.title,
+          excerpt: post.frontmatter.excerpt,
+          date: post.frontmatter.date,
+          tags: post.frontmatter.tags,
+        })}
+      />
       <article className="py-16">
         <TextLink href="/blog" arrow="back">
           Back to writing

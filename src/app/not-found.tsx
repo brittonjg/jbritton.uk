@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/metadata";
 import TextLink from "@/components/ui/TextLink";
 import Container from "@/components/layout/Container";
+
+export const metadata: Metadata = createPageMetadata({
+  title: "Page not found",
+  description: "That page doesn't exist. Head back to the home page.",
+});
 
 export default function NotFound() {
   return (

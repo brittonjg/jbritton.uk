@@ -5,11 +5,13 @@ import DownloadButton from "@/components/cv/DownloadButton";
 import { getExperience } from "@/lib/experience";
 import { formatDateRange } from "@/lib/dates";
 import { siteConfig } from "@/lib/constants";
+import { createPageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "CV",
-  description: "Curriculum Vitae for James Britton.",
-};
+  description: `Curriculum Vitae for ${siteConfig.name}.`,
+  path: "/cv",
+});
 
 export default function CVPage() {
   const { roles, education } = getExperience();

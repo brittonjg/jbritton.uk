@@ -3,11 +3,13 @@ import Container from "@/components/layout/Container";
 import ExperienceTimeline from "@/components/experience/ExperienceTimeline";
 import ExperienceEntry from "@/components/experience/ExperienceEntry";
 import { getExperience, getRoleKey } from "@/lib/experience";
+import { createPageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Experience",
   description: "Professional experience and career timeline.",
-};
+  path: "/experience",
+});
 
 export default function ExperiencePage() {
   const { roles, education } = getExperience();

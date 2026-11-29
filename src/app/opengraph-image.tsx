@@ -2,11 +2,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { siteConfig } from "@/lib/constants";
+import { shareImage } from "@/lib/metadata";
 import { lightColours } from "@/lib/tokens";
 
 export const dynamic = "force-static";
-export const alt = `${siteConfig.name} — Head of Engineering at Cuvva`;
-export const size = { width: 1200, height: 630 };
+export const alt = shareImage.alt;
+export const size = { width: shareImage.width, height: shareImage.height };
 export const contentType = "image/png";
 
 // Share image colours are fixed (light theme) because the PNG is rendered once
@@ -16,9 +17,9 @@ const colours = lightColours;
 export default async function OpengraphImage() {
   const root = process.cwd();
   const [serif, quicksand, selfie] = await Promise.all([
-    readFile(path.join(root, "public/fonts/dm-serif-display/DMSerifDisplay-Regular.ttf")),
-    readFile(path.join(root, "public/fonts/quicksand/Quicksand-SemiBold.ttf")),
-    readFile(path.join(root, "public/images/selfie.jpg")),
+    readFile(path.join(root, "src/assets/fonts/dm-serif-display/DMSerifDisplay-Regular.ttf")),
+    readFile(path.join(root, "src/assets/fonts/quicksand/Quicksand-SemiBold.ttf")),
+    readFile(path.join(root, "public/images/portrait/selfie-480.jpg")),
   ]);
   const selfieSrc = `data:image/jpeg;base64,${selfie.toString("base64")}`;
 
@@ -74,7 +75,7 @@ export default async function OpengraphImage() {
               color: colours.textSecondary,
             }}
           >
-            Head of Engineering at Cuvva
+            {siteConfig.role}
           </div>
           <div
             style={{
@@ -84,7 +85,7 @@ export default async function OpengraphImage() {
               color: colours.accent,
             }}
           >
-            jbritton.uk
+            {new URL(siteConfig.url).host}
           </div>
         </div>
       </div>

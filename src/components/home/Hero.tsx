@@ -59,14 +59,14 @@ export default function Hero() {
         {siteConfig.name}
       </h1>
       <p className="hero-enter mt-4 text-body-large font-semibold text-text-secondary" style={enter(2)}>
-        Head of Engineering at{" "}
+        {siteConfig.jobTitle} at{" "}
         <a
-          href="https://www.cuvva.com"
+          href={siteConfig.companyUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="tap-target text-accent hover:text-accent-hover"
         >
-          Cuvva
+          {siteConfig.company}
         </a>
       </p>
       <p className="hero-enter mt-3 max-w-lg text-body-large text-balance text-text-secondary" style={enter(3)}>
