@@ -1,5 +1,6 @@
 import type { Education, Role } from "@/types/experience";
 import { formatYearRange } from "@/lib/dates";
+import { getRoleKey } from "@/lib/experience";
 import SectionHeader from "@/components/ui/SectionHeader";
 import TextLink from "@/components/ui/TextLink";
 import TimelineRow from "./TimelineRow";
@@ -12,7 +13,7 @@ interface CareerGlanceProps {
 export default function CareerGlance({ roles, education }: CareerGlanceProps) {
   const rows = [
     ...roles.map((role) => ({
-      key: `${role.company.name}-${role.startDate}`,
+      key: getRoleKey(role),
       years: formatYearRange(role.startDate, role.endDate),
       title: role.title,
       org: role.company.name,

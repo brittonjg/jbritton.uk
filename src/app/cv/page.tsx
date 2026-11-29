@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Container from "@/components/layout/Container";
 import ResumeSection from "@/components/cv/ResumeSection";
 import DownloadButton from "@/components/cv/DownloadButton";
-import { getExperience } from "@/lib/experience";
+import { getExperience, getRoleKey } from "@/lib/experience";
 import { formatDateRange } from "@/lib/dates";
 import { siteConfig } from "@/lib/constants";
 import { createPageMetadata } from "@/lib/metadata";
@@ -40,7 +40,7 @@ export default function CVPage() {
         <ResumeSection title="Experience">
           <div className="flex flex-col gap-8">
             {roles.map((role) => (
-              <div key={`${role.company.name}-${role.startDate}`}>
+              <div key={getRoleKey(role)}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <h3 className="text-title text-text-primary">
                     {role.title}
