@@ -233,3 +233,63 @@ describe("Header navigation", () => {
     expect(header).not.toHaveClass("is-scrolled");
   });
 });
+
+describe("Header Tab order", () => {
+  const themeButton = () => screen.getByRole("button", { name: /^Switch/ });
+
+  // Below sm the visual order is: mark, menu button, call to action, theme
+  // toggle, with the open panel on its own row underneath. The controls sit in
+  // that order in the source, so Tab matches what the eye sees (WCAG 2.4.3).
+  it("lists the controls in the order they appear: mark, menu, nav, call to action, theme", () => {
+    const { container } = render(<Header />);
+
+    const tabbable = Array.from(container.querySelectorAll<HTMLElement>("a[href], button"));
+
+    expect(tabbable).toEqual([
+      screen.getByRole("link", { name: "JB" }),
+      menuButton(),
+      screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Writing" }),
+      screen.getByRole("link", { name: "Experience" }),
+      screen.getByRole("link", { name: "CV" }),
+      screen.getByRole("link", { name: "Get in touch" }),
+      themeButton(),
+    ]);
+  });
+
+  it("tabs from the mark to the menu button", async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: "JB" })).toHaveFocus();
+    await user.tab();
+    expect(menuButton()).toHaveFocus();
+  });
+
+  it("tabs from the open menu button through the panel, then on to Get in touch and the theme toggle", async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+    await openMenu(user);
+
+    menuButton().focus();
+    for (const name of ["Home", "Writing", "Experience", "CV", "Get in touch"]) {
+      await user.tab();
+      expect(screen.getByRole("link", { name })).toHaveFocus();
+    }
+    await user.tab();
+    expect(themeButton()).toHaveFocus();
+  });
+
+  it("has no order-* class except the one that puts the panel last below sm", () => {
+    const { container } = render(<Header />);
+
+    // "border-*" also contains "order-", so match the utility name itself
+    const reordered = Array.from(container.querySelectorAll("*")).filter((el) =>
+      Array.from(el.classList).some((name) => /(^|:)order-/.test(name)),
+    );
+
+    expect(reordered).toEqual([menuPanel()]);
+    expect(menuPanel()).toHaveClass("order-last", "sm:order-none");
+  });
+});

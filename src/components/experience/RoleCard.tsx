@@ -31,7 +31,7 @@ export default function RoleCard({
             href={role.company.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="tap-target text-accent hover:text-accent-hover"
+            className="tap-target inline-link"
           >
             {role.company.name}
             <span className="sr-only"> (opens in a new tab)</span>

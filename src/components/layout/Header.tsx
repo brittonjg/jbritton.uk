@@ -81,23 +81,29 @@ export default function Header() {
       } ${menuOpen ? "is-menu-open" : ""}`}
     >
       {/*
-        One row of flex items. The source order (mark, menu button, nav, call
-        to action, theme toggle) keeps Tab order sensible at every width from
-        sm up, and from the menu button Tab goes straight into the open panel.
-        The order-* classes only change where things sit visually; below sm
-        the visual order differs from the Tab order (WCAG 2.4.3), which is
-        still open.
+        One row of flex items, in source order: mark, menu button, nav panel,
+        call to action, theme toggle. Tab order follows the source, and so does
+        the visual order, so the two agree (WCAG 2.4.3):
+        - sm and up: mark, nav, call to action, theme toggle (the menu button is
+          hidden).
+        - below sm, menu closed: mark, menu button, call to action (pushed
+          right), theme toggle. The closed panel is visibility: hidden, so Tab
+          skips it.
+        - below sm, menu open: the panel opens on its own row below, and Tab goes
+          menu button, panel links, call to action, theme toggle. That is the
+          usual disclosure pattern; the panel is the one item that sits
+          visually after the controls it precedes in the source (order-last).
       */}
       <div className="mx-auto flex max-w-reading flex-wrap items-center gap-x-2 px-6">
         <Link
           href="/"
           onClick={closeMenu}
-          className="order-1 inline-flex h-17 min-w-11 items-center justify-center font-display text-mark text-text-primary hover:text-accent sm:mr-4"
+          className="inline-flex h-17 min-w-11 items-center justify-center font-display text-mark text-text-primary hover:text-accent sm:mr-4"
         >
           JB
         </Link>
 
-        <div className="order-3 sm:hidden">
+        <div className="sm:hidden">
           <MenuButton
             open={menuOpen}
             controls={MENU_ID}
@@ -110,7 +116,7 @@ export default function Header() {
         <MobileMenu
           id={MENU_ID}
           open={menuOpen}
-          className="order-5 basis-full sm:order-2 sm:mr-auto sm:basis-auto"
+          className="order-last basis-full sm:order-none sm:mr-auto sm:basis-auto"
         >
           <nav aria-label="Main">
             <ul className="flex flex-col px-2 pb-4 sm:flex-row sm:items-center sm:gap-6 sm:px-0 sm:pb-0">
@@ -143,13 +149,13 @@ export default function Header() {
           </nav>
         </MobileMenu>
 
-        <div className="order-2 ml-auto sm:order-3 sm:ml-0">
+        <div className="ml-auto sm:ml-0">
           <Button href="/#contact" size="sm" onClick={closeMenu}>
             Get in touch
           </Button>
         </div>
 
-        <div className="order-4">
+        <div>
           <ThemeToggle />
         </div>
       </div>

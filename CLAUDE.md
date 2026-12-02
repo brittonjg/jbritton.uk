@@ -99,7 +99,7 @@ Always use the semantic colour tokens, never raw hex values. `globals.css` is th
 | `text-text-primary` | Headings, body |
 | `text-text-secondary` | Supporting copy |
 | `text-text-tertiary` | Dates, meta |
-| `text-accent` / `bg-accent` | Accent for any **text**: links, active nav, company names, primary button fill |
+| `text-accent` / `bg-accent` | Accent for any **text**: links, active nav, company names, primary button fill. A link inside running text also takes the `inline-link` utility (see Links in text) |
 | `text-accent-hover` / `bg-accent-hover` | Hover and pressed |
 | `bg-accent-decor` / `border-accent-decor` | Non-text marks only (dots, rings, rails, underlines), never text |
 | `bg-accent-subtle` | Tag fill, icon-button hover tile |
@@ -139,16 +139,26 @@ Managed by `next-themes` with class strategy. The `.dark` class on `<html>` over
 ### Typography
 
 - Fonts: **Quicksand** (variable, 300–700) and **DM Serif Display**, both via `next/font/google`, which downloads and self-hosts them at build time. Each sets a variable on `<html>` (`--font-quicksand`, `--font-dm-serif`) that `--font-sans` / `--font-display` in `globals.css` read, so the size-adjusted fallback face is part of the stack
-- Blog prose uses `@tailwindcss/typography` with `prose prose-neutral dark:prose-invert`
-- Prose links styled with `prose-a:text-accent prose-a:no-underline prose-a:hover:text-accent-hover`
+- Blog prose uses `@tailwindcss/typography` as `prose prose-lg`, with no `prose-neutral` or `dark:prose-invert`. The `.prose` block in `globals.css` maps the plugin's `--tw-prose-*` variables to the semantic tokens, so both themes come from the same tokens: body, headings, bold and list text `text-primary`; blockquote text `text-secondary` with an `accent-decor` rule; bullets `accent-decor`; counters `accent` (digits are text, and `accent-decor` is 3.05:1 in light); inline code `on-accent-subtle` on `accent-subtle`, `rounded-sm`, `px-1`, no backticks; code blocks `inverse-text` on `inverse-surface`; `hr` and table borders `border`; captions `text-tertiary`
+- Prose headings and table headings are `font-weight: 400`: DM Serif Display has only that weight, so anything heavier is faked bold. Keep new heading styles at 400
+- That block is unlayered on purpose. The plugin emits its own `.prose` defaults into the utilities layer, which beats `@layer components`. A new prose rule that must beat the plugin goes there too, and a utility like `prose-code:bg-*` would also hit code inside `pre`, so use a `:not(pre) > code` rule instead
+- Links in text: the `inline-link` utility (`globals.css`) is `text-accent` with a 1px `accent-decor` underline 4px below the text, and both go to `accent-hover` on hover (SC 1.4.1: colour alone can't mark a link). It is used by prose links (`prose-a:inline-link`), the hero's company link and a linked company name in `RoleCard`. Standalone links (nav, footer, buttons, `TextLink`, post card titles) don't use it. An unlinked company name stays plain `text-accent`, so the underline alone says "link". Keep `tap-target` on these links
 
 ### Print Styles
 
-`@media print` rules in `globals.css` hide the header, footer, and `.no-print` elements, and force `color-scheme: light`. The dark tokens and the `dark:` variant don't apply in print, so printing from the dark theme still gives dark text on white. Used for the CV page.
+`@media print` rules in `globals.css` force `color-scheme: light`. The dark tokens and the `dark:` variant don't apply in print, so printing from the dark theme still gives dark text on white. Browsers drop backgrounds when printing, so anything made by a fill alone is redrawn as an outline.
+
+- Hidden: `.header` (the site header, not bare `header` elements, so a post's own title, date, reading time and tags print), `footer`, `.skip-link` and `.no-print` (the post's "Back to writing" link and the CV download button carry it)
+- `.reveal` sections print fully visible, whether or not they scrolled into view
+- The Experience rail prints fully drawn (`--rail-fill: 1`) with every node filled; those fills use `print-color-adjust: exact`
+- `.tag` (`Tag` and the Substack pill) prints with its 1px outline in `border-strong` and no fill
+- `pre` prints as an outlined box in `text-primary`, because its dark fill would be dropped and leave pale text
+- `#contact` prints as an outlined box (white, `text-primary` text, 1px `border-strong` outline, `rounded-lg`, `break-inside: avoid`). Its LinkedIn button prints as plain text showing the address: `ContactBand` holds the address in a `hidden print:inline` span and hides the label and icon with `print:hidden`
+- On `/cv` each role and degree (`.resume-section-body > div > div`) stays on one page, and every heading has `break-after: avoid`
 
 ### Forced Colours
 
-Windows High Contrast drops backgrounds and shadows. The `@media (forced-colors: active)` block in `globals.css` redraws what carries meaning with system colours: the nav underline (current page in `Highlight`), the Experience rail, fill and nodes, the `bg-accent-decor` dots, and an edge on `.press` buttons. Anything new that shows state with a background or shadow needs a rule there too.
+Windows High Contrast drops backgrounds and shadows. The `@media (forced-colors: active)` block in `globals.css` redraws what carries meaning with system colours: the nav underline (current page in `Highlight`), the Experience rail, fill and nodes, the `bg-accent-decor` dots, and an edge on `.press` buttons. Disabled and loading buttons (`.press:disabled`, `.press[aria-disabled="true"]`) draw their edge and label in `GrayText`. `Tag`, the Substack pill and the contact band are shapes made by a fill alone, so each has a transparent 1px outline (`outline outline-1 outline-transparent`): invisible in the normal themes, drawn by the system here. An outline takes no layout space and follows `border-radius`, so padding stays on the spacing scale. These elements aren't focusable, so the outline never meets the global `:focus-visible` outline; a focusable element would need a different edge. Anything new that shows state with a background or shadow needs a rule there too.
 
 ### Breakpoints
 
@@ -169,16 +179,16 @@ Width breakpoints are in rem, from Tailwind's `--breakpoint-sm` (40rem). In hand
 
 - `Container` — max-width content wrapper, used on every page
 - `SkipLink` — first focusable element, jumps to `<main id="main-content">`
-- `Header` + `MobileMenu` — one copy of the nav; below the `sm` breakpoint (40rem) it collapses into a grid-row panel. `is-scrolled` adds `shadow-header` past 8px. A link click, a route change, a press outside, Escape (focus returns to the menu button) or widening past `sm` closes the panel. Below `sm` the visual order still differs from the Tab order (open)
+- `Header` + `MobileMenu` — one copy of the nav; below the `sm` breakpoint (40rem) it collapses into a grid-row panel. `is-scrolled` adds `shadow-header` past 8px. A link click, a route change, a press outside, Escape (focus returns to the menu button) or widening past `sm` closes the panel. The source order is mark, menu button, nav panel, call to action, theme toggle, and Tab and the eye agree (SC 2.4.3). Below `sm` the top row reads mark, menu button, "Get in touch" (pushed right), theme toggle, and the open panel sits on its own row underneath (`order-last`, the only `order-*` class in the header). Closed, the panel is `visibility: hidden`, so Tab skips it; open, Tab goes menu button → panel links → "Get in touch" → theme toggle. From `sm` up it is mark, nav, call to action, theme toggle
 - `Footer` — © year, then text links to every social profile
 - `Button` — primary / secondary, `tone="inverse"` for the contact band, with `disabled` and `loading` states (`ui/Button.tsx`). `onClick` works on links as well as buttons. A loading button or link stays focusable (`aria-disabled`); a disabled link has no `href`. `external` opens in a new tab and adds a visually hidden "(opens in a new tab)"
 - `TextLink` — accent "→" link with the arrow nudge
-- `Tag` — `bg-accent-subtle text-on-accent-subtle` pill
+- `Tag` — `bg-accent-subtle text-on-accent-subtle` pill with a transparent 1px outline (forced colours) and the `.tag` class (print recolours that outline)
 - `SectionHeader` — eyebrow plus optional section title
 - `SocialLinks` — icon row (Last.fm is footer-only, flagged `footerOnly` in `constants.ts`)
 - `ThemeToggle` — label names the theme it switches to; View Transition crossfade
 - `AnimatedSection` — section reveal (fade and rise 8px, once)
-- `Hero`, `TimelineRow`, `ContactBand` — homepage pieces
+- `Hero`, `TimelineRow`, `ContactBand` — homepage pieces. The hero's portrait and name are painted from the first frame (the ring still draws); the role line, bio, buttons and social links fade in and rise 8px, staggered 0, 120, 240 and 360ms with `--enter-delay`
 - `RoleCard` — role card (not a link, never lifts) used by the Experience page and the homepage "Currently" section
 - `ExperienceTimeline` + `ExperienceEntry` — Experience page rail that draws with scroll (`--rail-fill`)
 - `HighlightList` — role bullets. A plain list when every bullet fits `visibleCount`; otherwise `HighlightDisclosure`, whose server HTML shows every bullet. Until it hydrates, `.collapsible-pending` (under `@media (scripting: enabled)`) collapses the extras so the page doesn't jump. Once mounted, collapsed bullets are `hidden="until-found"` where supported (find-in-page opens them) and `inert` elsewhere. The toggle's name is "Show more for <title> at <company>"

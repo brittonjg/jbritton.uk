@@ -13,7 +13,12 @@ function portraitSrcSet(format: "avif" | "webp" | "jpg") {
     .join(", ");
 }
 
-/** Hero entrance: each step fades in and rises 8px, staggered by 120ms. */
+/**
+ * Hero entrance: the role line, bio, buttons and social links fade in and rise
+ * 8px, staggered by 120ms from 0. The portrait and the name aren't part of it:
+ * they are painted from the first frame (the ring still draws round the
+ * portrait).
+ */
 function enter(step: number) {
   return { "--enter-delay": `${step * 120}ms` } as React.CSSProperties;
 }
@@ -21,7 +26,7 @@ function enter(step: number) {
 export default function Hero() {
   return (
     <section className="flex flex-col items-center justify-center py-16 text-center sm:py-24">
-      <div className="hero-enter relative size-36 sm:size-40" style={enter(0)}>
+      <div className="relative size-36 sm:size-40">
         <div className="size-full overflow-hidden rounded-full shadow-avatar">
           {/* The portrait is the largest image above the fold, so it loads first
               (fetchPriority) and is never lazy. Browsers without AVIF or WebP
@@ -53,25 +58,22 @@ export default function Hero() {
           />
         </svg>
       </div>
-      <h1
-        className="hero-enter mt-8 font-display text-heading-1 text-text-primary sm:text-display"
-        style={enter(1)}
-      >
+      <h1 className="mt-8 font-display text-heading-1 text-text-primary sm:text-display">
         {siteConfig.name}
       </h1>
-      <p className="hero-enter mt-4 text-body-large font-semibold text-text-secondary" style={enter(2)}>
+      <p className="hero-enter mt-4 text-body-large font-semibold text-text-secondary" style={enter(0)}>
         {siteConfig.jobTitle} at{" "}
         <a
           href={siteConfig.companyUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="tap-target text-accent hover:text-accent-hover"
+          className="tap-target inline-link"
         >
           {siteConfig.company}
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </p>
-      <p className="hero-enter mt-3 max-w-lg text-body-large text-balance text-text-secondary" style={enter(3)}>
+      <p className="hero-enter mt-3 max-w-lg text-body-large text-balance text-text-secondary" style={enter(1)}>
         These days that&rsquo;s mostly aligning the leadership team, growing people,
         improving how we deliver and keeping us honest on our goals. I&rsquo;m still{" "}
         <span className="whitespace-nowrap">hands-on</span> technically, from planning
@@ -79,7 +81,7 @@ export default function Hero() {
       </p>
       <div
         className="hero-enter mt-8 flex flex-wrap items-center justify-center gap-3"
-        style={enter(4)}
+        style={enter(2)}
       >
         <Button href="/#contact">Get in touch</Button>
         <Button href={cvPdfPath} variant="secondary" download>
@@ -87,7 +89,7 @@ export default function Hero() {
           Download CV
         </Button>
       </div>
-      <div className="hero-enter mt-6" style={enter(5)}>
+      <div className="hero-enter mt-6" style={enter(3)}>
         <SocialLinks />
       </div>
     </section>
