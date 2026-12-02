@@ -32,9 +32,11 @@ jobs:
     env:
       # A failed Substack fetch fails the build everywhere except pull
       # requests, so a feed outage can't silently deploy a site missing posts.
-      # Run the workflow by hand with allow_rss_fallback to override.
+      # Run the workflow by hand with allow_rss_fallback to override once, or
+      # set the repository variable ALLOW_RSS_FALLBACK to "true" to override
+      # every run (pushes and the daily schedule too) until it's removed.
       RSS_REQUIRED: ${{ github.event_name != 'pull_request' && '1' || '0' }}
-      ALLOW_RSS_FALLBACK: ${{ inputs.allow_rss_fallback && '1' || '0' }}
+      ALLOW_RSS_FALLBACK: ${{ (inputs.allow_rss_fallback || vars.ALLOW_RSS_FALLBACK == 'true') && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

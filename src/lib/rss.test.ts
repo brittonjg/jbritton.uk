@@ -118,6 +118,16 @@ describe("getSubstackPosts: parsing", () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(timeout).toHaveBeenCalledWith(8_000);
   });
+
+  it("identifies itself as a feed reader and asks for RSS", async () => {
+    const fetchMock = respondWith(feed([GOOD]));
+
+    await (await load())();
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.headers?.["User-Agent"]).toMatch(/^Mozilla\/5\.0 \(compatible; jbritton\.uk-build/);
+    expect(init?.headers?.Accept).toMatch(/^application\/rss\+xml/);
+  });
 });
 
 describe("getSubstackPosts: link allowlist", () => {
