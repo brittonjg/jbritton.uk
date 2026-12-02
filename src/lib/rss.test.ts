@@ -54,6 +54,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
   vi.stubEnv("RSS_REQUIRED", "");
   vi.stubEnv("ALLOW_RSS_FALLBACK", "");
 });
@@ -117,6 +118,16 @@ describe("getSubstackPosts: parsing", () => {
     expect(url).toBe("https://brittonj.substack.com/feed");
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(timeout).toHaveBeenCalledWith(8_000);
+  });
+
+  it("identifies itself as a feed reader and asks for RSS", async () => {
+    const fetchMock = respondWith(feed([GOOD]));
+
+    await (await load())();
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.headers?.["User-Agent"]).toMatch(/^Mozilla\/5\.0 \(compatible; jbritton\.uk-build/);
+    expect(init?.headers?.Accept).toMatch(/^application\/rss\+xml/);
   });
 });
 

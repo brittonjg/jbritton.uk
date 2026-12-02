@@ -4,6 +4,14 @@ const SUBSTACK_URL = "https://brittonj.substack.com/feed";
 const SUBSTACK_HOST = "brittonj.substack.com";
 const FETCH_TIMEOUT_MS = 8_000;
 const EXCERPT_MAX_LENGTH = 200;
+// Identify the build as a feed reader and ask for RSS. Substack still answers
+// 403 to GitHub's runners with these headers (December 2026): it blocks the
+// network, not the client, so CI relies on ALLOW_RSS_FALLBACK until there's
+// another route to the feed.
+const FETCH_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (compatible; jbritton.uk-build/1.0; +https://jbritton.uk)",
+  Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+};
 
 export interface SubstackPost {
   title: string;
@@ -40,6 +48,7 @@ export function getSubstackPosts(): Promise<SubstackPost[]> {
 async function loadSubstackPosts(): Promise<SubstackPost[]> {
   try {
     const response = await fetch(SUBSTACK_URL, {
+      headers: FETCH_HEADERS,
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -50,10 +59,13 @@ async function loadSubstackPosts(): Promise<SubstackPost[]> {
     const Parser = (await import("rss-parser")).default;
     const feed = await new Parser().parseString(xml);
 
-    return (feed.items ?? []).flatMap((item) => {
+    const posts = (feed.items ?? []).flatMap((item) => {
       const post = toPost(item);
       return post ? [post] : [];
     });
+    // Logged on every build, so the CI log shows whether the feed was read.
+    console.info(`Substack RSS: ${posts.length} posts from ${SUBSTACK_URL}.`);
+    return posts;
   } catch (error) {
     return handleFailure(error);
   }
