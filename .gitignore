@@ -38,3 +38,6 @@ next-env.d.ts
 
 .claude/worktrees
 .screenshots/
+
+# wrangler local state (wrangler dev)
+/.wrangler/

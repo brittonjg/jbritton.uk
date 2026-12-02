@@ -76,8 +76,7 @@
     {
       "title": "Head of Mobile",
       "company": {
-        "name": "EYN",
-        "url": null
+        "name": "EYN"
       },
       "startDate": "2017-10",
       "endDate": "2019-01",
@@ -95,8 +94,7 @@
     {
       "title": "Lead Android Developer",
       "company": {
-        "name": "Tictrac",
-        "url": null
+        "name": "Tictrac"
       },
       "startDate": "2016-05",
       "endDate": "2017-10",
@@ -114,8 +112,7 @@
     {
       "title": "Android Engineer",
       "company": {
-        "name": "Fanatix",
-        "url": null
+        "name": "Fanatix"
       },
       "startDate": "2016-01",
       "endDate": "2016-05",

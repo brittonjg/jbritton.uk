@@ -34,6 +34,7 @@ export default function RoleCard({
             className="tap-target text-accent hover:text-accent-hover"
           >
             {role.company.name}
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
           <span className="text-accent">{role.company.name}</span>
@@ -55,6 +56,7 @@ export default function RoleCard({
         <HighlightList
           highlights={highlights}
           visibleCount={visibleHighlights ?? highlights.length}
+          roleLabel={`${role.title} at ${role.company.name}`}
         />
       )}
       {role.tags && role.tags.length > 0 && (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DM_Serif_Display, Quicksand } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { siteConfig } from "@/lib/constants";
-import { baseOpenGraph } from "@/lib/metadata";
+import { createPageMetadata } from "@/lib/metadata";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import SkipLink from "@/components/ui/SkipLink";
@@ -25,21 +25,18 @@ const dmSerif = DM_Serif_Display({
 });
 
 export const metadata: Metadata = {
+  // Site-wide defaults. Every route sets its own metadata with
+  // createPageMetadata, because Next.js replaces openGraph and twitter
+  // rather than merging them. No canonical here: each route sets its own.
+  ...createPageMetadata({
+    title: { absolute: siteConfig.name },
+    description: siteConfig.description,
+  }),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,
   },
-  description: siteConfig.description,
   metadataBase: new URL(siteConfig.url),
-  openGraph: {
-    ...baseOpenGraph,
-    title: siteConfig.name,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: siteConfig.name,
-    description: siteConfig.description,
-  },
   // Lets browsers that support it scale the page with the OS text size.
   // Breakpoints are in rem so the layout follows. Never set a root font-size.
   other: {
@@ -56,7 +53,7 @@ export default function RootLayout({
     <html lang="en" className={`${quicksand.variable} ${dmSerif.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <SkipLink />
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <div className="flex min-h-screen flex-col">
             <Header />
             <main id="main-content" className="flex-1">{children}</main>

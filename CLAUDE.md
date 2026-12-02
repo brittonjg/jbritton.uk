@@ -11,19 +11,36 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind CSS v4, and MDX. **Full
 ## Commands
 
 ```bash
-npm run dev     # Dev server on localhost:3000
-npm run build   # Production build → out/ directory
-npm run lint    # ESLint
-npm test        # Vitest: src/lib/*.test.ts
+npm run dev               # Dev server on localhost:3000
+npm run build             # Production build → out/ (postbuild prunes the blog placeholder)
+npm run lint              # ESLint
+npm run typecheck         # tsc --noEmit
+npm test                  # Vitest: src/**/*.test.{ts,tsx} and test/
+npm run generate-portrait # Rebuild public/images/portrait/ from src/assets/images/selfie.jpg
+npm run generate-favicons # Rebuild src/app/favicon.ico from src/app/icon.svg
 ```
 
-Verify changes with `npm run lint`, `npm test` and `npm run build`, then check the output in `out/`. CI runs all three before every deploy and on every pull request (`.github/workflows/deploy.yml`).
+Verify changes with `npm run lint`, `npm run typecheck`, `npm test`, `TZ=America/New_York npm test` and `npm run build`, then check the output in `out/`. CI runs all five before every deploy and on every pull request (`.github/workflows/deploy.yml`). The second test run catches dates that shift with the time zone.
+
+Node 24 (`.nvmrc`; `engines` in `package.json` requires `>=24`).
+
+### Tests
+
+- Vitest, configured in `vitest.config.mts`. Library tests (`src/lib/*.test.ts`) run in Node and use the fixtures in `src/lib/__fixtures__/`.
+- Component tests are `*.test.tsx`. Start the file with `// @vitest-environment jsdom`. Testing Library and the jest-dom matchers load from `vitest.setup.ts`. jsdom has no `matchMedia`: call `installMatchMedia()` from `test/helpers/matchMedia.ts`.
+- `server-only` is aliased to an empty stub (`test/stubs/server-only.ts`), so tests can import server code.
+- Mock `next/navigation` and `next/link` for components that navigate (`Header.test.tsx` shows how).
+- `src/lib/tokens.test.ts` reads `globals.css` as text and fails if `tokens.ts` drifts from the light theme.
+- jsdom computes the "Show more for …" toggle's name as "Show morefor …": it drops the space inside the hidden span, browsers keep it. Match the role label at the end of the name.
 
 ### Deployment
 
-- Pushes to `main` deploy through `.github/workflows/deploy.yml`: lint, test, build, then `wrangler deploy`. A failed check stops the deploy.
-- Cloudflare's Workers Builds integration also builds every branch and posts preview links on pull requests.
-- Headers (security, caching, share-image content types) live in `public/_headers`.
+- GitHub Actions is the only production deployer (`.github/workflows/deploy.yml`). Pushes to `main`, a daily 06:17 UTC schedule and manual runs verify (lint, typecheck, both test runs, build), then deploy the verified `out/` artifact with `wrangler deploy`. A failed check stops the deploy. Pull requests run the same checks and never deploy.
+- The daily run rebuilds the site, so new Substack posts appear without a commit.
+- Cloudflare's Workers Builds integration only builds pull request previews.
+- Actions are pinned to commit SHAs and Dependabot updates them.
+- `wrangler.toml` serves `out/` with `html_handling = "drop-trailing-slash"` and `not_found_handling = "404-page"`.
+- Headers live in `public/_headers`: security headers on every response (an enforced CSP, HSTS for one year without `includeSubDomains`, COOP and CORP), a one-year immutable cache on `/_next/static/`, and a day plus stale-while-revalidate on the portrait, PDF, favicons and share image. The CSP allows `'unsafe-inline'` for scripts and styles because the static export inlines its payload and the pages don't hydrate without it. `/opengraph-image` gets `Content-Type: image/png` and `Cross-Origin-Resource-Policy: cross-origin`. The file's comments say why each rule is there.
 
 ## Architecture
 
@@ -50,7 +67,10 @@ The site uses `output: "export"` in `next.config.ts`. This means:
   - React hooks (`useState`, `useEffect`, `usePathname`, etc.)
   - Browser APIs (`window`, `document`, `localStorage`)
   - next-themes (`useTheme` hook)
-- Client components: `Header.tsx`, `AnimatedSection.tsx`, `ThemeToggle.tsx`, `experience/Duration.tsx`, `experience/HighlightList.tsx`, `experience/ExperienceTimeline.tsx`
+- Client components: `Header.tsx`, `AnimatedSection.tsx`, `ThemeToggle.tsx`, `experience/ExperienceTimeline.tsx`, `experience/HighlightDisclosure.tsx`, `experience/LiveDuration.tsx`
+- `Duration` and `HighlightList` are server components. Each renders a client one only when it's needed: `LiveDuration` for a "Present" role, `HighlightDisclosure` for a list longer than `visibleCount`.
+- `ui/useMounted.ts` is the hook for "false on the server and during hydration, true after" (built on `useSyncExternalStore`).
+- `lib/blog.ts`, `lib/rss.ts` and `lib/experience.ts` start with `import "server-only"`, so importing one from a client component fails the build. Pure helpers a client component needs live in `lib/dates.ts`, which imports no data and no `fs`.
 
 ## Styling
 
@@ -61,10 +81,12 @@ There is **no `tailwind.config.js` or `tailwind.config.ts`**. Tailwind v4 is con
 - `src/styles/globals.css` uses `@theme { }` to define design tokens
 - `@plugin "@tailwindcss/typography"` enables prose styling
 - `@custom-variant dark` (`.dark` and its descendants, screen only) enables dark mode
+- `@source not "../../*.md"` keeps Tailwind from scanning the docs, so a class quoted in this file doesn't generate CSS
+- Component styles sit in `@layer components`, so a utility passed through `className` overrides them. Rules that must beat utilities stay unlayered: `.press`, `.lift`, the entrance animations, and the reduced-motion, forced-colours and print blocks
 
 ### Colour Tokens
 
-Always use the semantic colour tokens, never raw hex values. `globals.css` is the only file with colour values (plus `src/lib/tokens.ts`, a light-theme mirror for the build-time share image).
+Always use the semantic colour tokens, never raw hex values. `globals.css` is the only file with colour values (plus `src/lib/tokens.ts`, a light-theme mirror for the build-time share image; `tokens.test.ts` fails if the two drift).
 
 | Token | Usage |
 |---|---|
@@ -87,7 +109,7 @@ Always use the semantic colour tokens, never raw hex values. `globals.css` is th
 | `bg-inverse-surface`, `text-inverse-text`, `text-inverse-text-secondary` | Contact band (dark in both themes) |
 | `bg-inverse-accent`, `bg-inverse-accent-hover`, `text-on-inverse-accent` | Primary button on the contact band (`<Button tone="inverse">`) |
 
-These switch between light and dark mode via CSS variables. Every text token meets 4.5:1 on `background` and `surface` in both themes; control edges, rails and icons meet 3:1. Check with a contrast calculation before changing a value.
+These switch between light and dark mode via CSS variables. Every text token meets 4.5:1 on `background` and `surface` in both themes, except `disabled-text`: 3.23:1 on `disabled-surface` in light and 3.53:1 in dark (WCAG 1.4.3 exempts disabled controls). Control edges, rails and icons meet 3:1. Check with a contrast calculation before changing a value.
 
 ### Other Tokens
 
@@ -112,13 +134,13 @@ Quicksand styles carry their own weight: `text-heading-3` (20/28, 700), `text-ti
 
 ### Dark Mode
 
-Managed by `next-themes` with class strategy. The `.dark` class on `<html>` overrides CSS variables, on screen only: print always uses the light tokens. System preference detection is enabled. No manual dark: prefixes needed — the CSS variable approach handles it.
+Managed by `next-themes` with class strategy. The `.dark` class on `<html>` overrides CSS variables, on screen only: print always uses the light tokens. System preference detection is enabled, and `disableTransitionOnChange` is on (the toggle crossfades with a View Transition instead). No manual dark: prefixes needed — the CSS variable approach handles it.
 
 ### Typography
 
 - Fonts: **Quicksand** (variable, 300–700) and **DM Serif Display**, both via `next/font/google`, which downloads and self-hosts them at build time. Each sets a variable on `<html>` (`--font-quicksand`, `--font-dm-serif`) that `--font-sans` / `--font-display` in `globals.css` read, so the size-adjusted fallback face is part of the stack
 - Blog prose uses `@tailwindcss/typography` with `prose prose-neutral dark:prose-invert`
-- Prose links styled with `prose-a:text-accent prose-a:no-underline hover:prose-a:text-accent-hover`
+- Prose links styled with `prose-a:text-accent prose-a:no-underline prose-a:hover:text-accent-hover`
 
 ### Print Styles
 
@@ -137,7 +159,8 @@ Width breakpoints are in rem, from Tailwind's `--breakpoint-sm` (40rem). In hand
 - **Filenames**: PascalCase (`PostCard.tsx`, `AnimatedSection.tsx`)
 - **Organisation**: Group by feature (`blog/`, `experience/`, `cv/`, `home/`, `layout/`, `ui/`)
 - **Props interfaces**: Define inline in the component file. Only use `src/types/` for interfaces shared across multiple files.
-- **Icons**: Inline SVG elements — do not add icon libraries (Lucide, Heroicons, etc.)
+- **Icons**: Inline SVG elements — do not add icon libraries (Lucide, Heroicons, etc.). Icons used in more than one place live in `ui/icons.tsx`
+- **Indexing**: `noUncheckedIndexedAccess` is on, so `array[i]` and `record[key]` are `T | undefined`. Narrow or check them; don't add `!`
 - **Animations**: CSS only (keyframes and classes in `globals.css`). Use the `AnimatedSection` wrapper for the scroll-triggered section reveal. Framer Motion is not installed.
 - **Layout wrapping**: Use `Container` component (`max-w-reading px-6`, or `width="wide"`) for page content width
 - **Names**: components and their CSS class names match (`Header` → `.header`, `MobileMenu` → `.mobile-menu`, `SkipLink` → `.skip-link`, and so on)
@@ -146,9 +169,9 @@ Width breakpoints are in rem, from Tailwind's `--breakpoint-sm` (40rem). In hand
 
 - `Container` — max-width content wrapper, used on every page
 - `SkipLink` — first focusable element, jumps to `<main id="main-content">`
-- `Header` + `MobileMenu` — one copy of the nav; below the `sm` breakpoint (40rem) it collapses into a grid-row panel. `is-scrolled` adds `shadow-header` past 8px
+- `Header` + `MobileMenu` — one copy of the nav; below the `sm` breakpoint (40rem) it collapses into a grid-row panel. `is-scrolled` adds `shadow-header` past 8px. A link click, a route change, a press outside, Escape (focus returns to the menu button) or widening past `sm` closes the panel. Below `sm` the visual order still differs from the Tab order (open)
 - `Footer` — © year, then text links to every social profile
-- `Button` — primary / secondary, `tone="inverse"` for the contact band, with `disabled` and `loading` states (`ui/Button.tsx`)
+- `Button` — primary / secondary, `tone="inverse"` for the contact band, with `disabled` and `loading` states (`ui/Button.tsx`). `onClick` works on links as well as buttons. A loading button or link stays focusable (`aria-disabled`); a disabled link has no `href`. `external` opens in a new tab and adds a visually hidden "(opens in a new tab)"
 - `TextLink` — accent "→" link with the arrow nudge
 - `Tag` — `bg-accent-subtle text-on-accent-subtle` pill
 - `SectionHeader` — eyebrow plus optional section title
@@ -158,6 +181,9 @@ Width breakpoints are in rem, from Tailwind's `--breakpoint-sm` (40rem). In hand
 - `Hero`, `TimelineRow`, `ContactBand` — homepage pieces
 - `RoleCard` — role card (not a link, never lifts) used by the Experience page and the homepage "Currently" section
 - `ExperienceTimeline` + `ExperienceEntry` — Experience page rail that draws with scroll (`--rail-fill`)
+- `HighlightList` — role bullets. A plain list when every bullet fits `visibleCount`; otherwise `HighlightDisclosure`, whose server HTML shows every bullet. Until it hydrates, `.collapsible-pending` (under `@media (scripting: enabled)`) collapses the extras so the page doesn't jump. Once mounted, collapsed bullets are `hidden="until-found"` where supported (find-in-page opens them) and `inert` elsewhere. The toggle's name is "Show more for <title> at <company>"
+- `Duration` — a fixed length as plain text for an ended role; `LiveDuration` recalculates a "Present" role in the browser
+- `JsonLd` (`seo/`) — renders structured data, escaping `<`; the data comes from `seo/structuredData.ts`
 - `PostCard` — blog post preview; the only card that lifts on hover. Only the title is a link, its `::after` stretched over the card (so screen readers hear just the title)
 
 ## Content System
@@ -172,27 +198,36 @@ Width breakpoints are in rem, from Tailwind's `--breakpoint-sm` (40rem). In hand
 Frontmatter schema:
 ```yaml
 title: string        # Required
-date: string         # Required — YYYY-MM-DD, used for sorting
+date: string         # Required — YYYY-MM-DD, used for sorting (an unquoted date works too)
 excerpt: string      # Required — shown in post cards and meta tags
 tags: string[]       # Required — rendered as Tag pills
-published: boolean   # Required — false = draft, excluded from build and sitemap
-coverImage?: string  # Optional — path relative to /public/images/blog/
+published: boolean   # Required — false = draft: no page, not listed, not in the sitemap
+coverImage?: string  # Optional — reserved: validated as a string, but no page shows it yet
 ```
 
 Reading time is calculated automatically (200 words/minute) — do not set it in frontmatter.
+
+Every `.mdx` file is validated, drafts included, so a broken draft fails the build with the file name in the message. The file name is the slug and must match `[a-z0-9-]+`. `date` must be a real calendar day; it's normalised to `YYYY-MM-DD`.
 
 ### Experience Data
 
 - Location: `src/content/experience.json`
 - Types: `src/types/experience.ts` (Role, Company, Education, ExperienceData)
-- Loaded by: `src/lib/experience.ts`
+- Loaded by: `src/lib/experience.ts`, which checks the file at build time with `validateExperience()` and names the bad field in the error
+- Omit `url`, `logo` and `endDate` rather than setting them to `null` (`null` fails validation). A role with no `endDate` is current. `getRoleKey()` gives each role its React key
 - Used by: `/experience` page (timeline), `/cv` page (resume) and the homepage ("Currently" and "Career at a glance")
-- Date helpers live in `src/lib/dates.ts` (no data import, so safe for client components). "Present" durations are recalculated in the browser by `Duration.tsx`, because the static build would otherwise freeze them
+- Date helpers live in `src/lib/dates.ts` (no data import, so safe for client components). They are calendar-based and run in UTC, so a build or a browser in any time zone prints the same month. "Present" durations are recalculated in the browser by `LiveDuration.tsx`, because the static build would otherwise freeze them
+
+### Metadata and SEO
+
+- Every route sets its metadata with `createPageMetadata()` (`src/lib/metadata.ts`), so title, description, canonical, Open Graph and Twitter agree. Next.js replaces `openGraph` and `twitter` rather than merging them, so each page has to carry the share image itself.
+- Structured data comes from `src/components/seo/structuredData.ts` (Person and WebSite on `/`, BlogPosting on posts) and renders through `JsonLd`.
+- `sitemap.ts` gives posts their date as `lastModified` and leaves it off the static pages, so the file is the same on every build.
 
 ### Constants
 
 `src/lib/constants.ts` contains:
-- `siteConfig` — name, title, description, URL
+- `siteConfig` — name, jobTitle, company, companyUrl, title, role, description, URL, locale
 - `socialLinks` — array of { name, url, icon } for LinkedIn, GitHub, Instagram, Last.fm
 - `navItems` — array of { label, href } for navigation
 
@@ -200,12 +235,15 @@ Reading time is calculated automatically (200 words/minute) — do not set it in
 
 1. **Static sitemap**: `src/app/sitemap.ts` must export `const dynamic = "force-static"` or the build fails with static export
 2. **Async params**: the blog route uses `params: Promise<{ slug: string }>` — must `await params` before accessing `.slug`
-3. **Post type cast**: In `blog.ts`, the `.filter()` result uses `as Post[]` because `readingTime` is optional in `Frontmatter` but always set during mapping
-4. **Font files**: the site loads its fonts through `next/font/google`. The two `.ttf` files in `public/fonts/` are only for the share image (`opengraph-image.tsx` needs TTF); don't delete them
-5. **Output tracing**: `outputFileTracingRoot: __dirname` in `next.config.ts` silences a workspace root warning
-6. **Share image**: `src/app/opengraph-image.tsx` renders the 1200×630 PNG at build time. Next.js writes it without a file extension, so `public/_headers` sets its `Content-Type` for Cloudflare
-7. **Substack RSS**: `src/lib/rss.ts` fetches the Substack feed at build time, and `getAllBlogPosts()` in `src/lib/blog.ts` merges those posts with the local MDX posts (Substack posts link out). If the fetch fails it returns no posts and the build carries on. New Substack posts appear only after the next build
-8. **Portrait**: the hero uses the pre-sized AVIF, WebP and JPEG files in `public/images/portrait/`, made from `public/images/selfie.jpg` by `npm run generate-portrait`. Re-run it after replacing the photo. `selfie.jpg` stays: it is the source, and the share image embeds it
+3. **Font files**: the site loads its fonts through `next/font/google`. The two `.ttf` files in `src/assets/fonts/` are read at build time only, by the share image (`opengraph-image.tsx` needs TTF); don't delete them
+4. **Output tracing**: `outputFileTracingRoot: __dirname` in `next.config.ts` silences a workspace root warning
+5. **Share image**: `src/app/opengraph-image.tsx` renders the 1200×630 PNG at build time, and it serves both Open Graph and Twitter (there is no `twitter-image.tsx`). Next.js writes it without a file extension, so `public/_headers` sets its `Content-Type` for Cloudflare
+6. **Substack RSS**: `src/lib/rss.ts` fetches the feed at build time (8-second timeout, one fetch per build, https links on `brittonj.substack.com` only, ISO dates), and `getAllBlogPosts()` in `src/lib/blog.ts` merges those posts with the local MDX posts (Substack posts link out). If the fetch fails: with `RSS_REQUIRED=1` (CI sets it on every run except pull requests) the build fails, unless `ALLOW_RSS_FALLBACK=1`; otherwise it warns and builds without them. New Substack posts appear after the next build, which the daily deploy provides
+7. **Blog placeholder**: Next.js fails a static export when `generateStaticParams()` returns no routes. With no published posts, `/blog/[slug]` returns a placeholder slug, `_none`. `scripts/prune-blog-placeholder.mjs` runs as `postbuild` and deletes `out/blog/_none*`, so it never deploys. Check that `out/blog/` holds no `_none` files
+8. **Portrait**: the hero uses the pre-sized AVIF, WebP and JPEG files in `public/images/portrait/`, made from `src/assets/images/selfie.jpg` by `npm run generate-portrait`. Re-run it after replacing the photo. `selfie.jpg` is the build-time source and doesn't ship; the share image embeds `selfie-480.jpg`
+9. **`next-env.d.ts`**: gitignored and untracked. `next dev` and `next build` write it, so don't commit it
+10. **`favicon.ico`**: a PNG inside an ICO container, made from `src/app/icon.svg` by `npm run generate-favicons`
+11. **CV PDF link**: `public/pdf/JBrittonCV.pdf` still links to `https://britton.app`. Fix it in the source document and replace the file (open)
 
 ## Do Not
 
@@ -216,7 +254,7 @@ Reading time is calculated automatically (200 words/minute) — do not set it in
 - Add a database or CMS — content is file-based by design
 - Use raw hex colours in components — use the semantic tokens (`text-accent`, `bg-surface`, etc.)
 - Set `readingTime` in blog frontmatter — it's calculated automatically by `getReadingTime()`
-
+- Import `lib/blog.ts`, `lib/rss.ts` or `lib/experience.ts` from a client component — they're `server-only`; put pure helpers in `lib/dates.ts`
 ## File Quick Reference
 
 | Need to... | Look at... |
@@ -224,6 +262,9 @@ Reading time is calculated automatically (200 words/minute) — do not set it in
 | Add a page | `src/app/` — create a directory with `page.tsx` |
 | Add a component | `src/components/` — pick the right feature directory |
 | Change site metadata | `src/lib/constants.ts` → `siteConfig` |
+| Change a page's title, description or share card | `src/lib/metadata.ts` → `createPageMetadata()` |
+| Change headers or caching | `public/_headers` |
+| Change the checks or the deploy | `.github/workflows/deploy.yml` |
 | Change nav links | `src/lib/constants.ts` → `navItems` |
 | Change social links | `src/lib/constants.ts` → `socialLinks` |
 | Change colours | `src/styles/globals.css` → `@theme` block + `.dark` overrides |

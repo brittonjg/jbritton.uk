@@ -20,7 +20,9 @@ Built with Next.js 16, TypeScript, and Tailwind CSS v4. Statically exported and 
 | gray-matter | 4 | YAML frontmatter parsing |
 | remark-gfm | 4 | GitHub Flavoured Markdown (tables, strikethrough, etc.) |
 | rss-parser | 3.13 | Pulls Substack posts into the blog at build time |
-| Vitest | 4 | Unit tests for `src/lib` |
+| server-only | 0.0 | Fails the build if a client component imports server-side code |
+| Vitest | 4 | Unit and component tests |
+| Testing Library, jsdom | 16, 29 | DOM tests for the client components |
 
 Animations are plain CSS (`src/styles/globals.css`); there is no animation library.
 
@@ -45,11 +47,24 @@ npm run build
 # Lint
 npm run lint
 
-# Tests
+# Type check
+npm run typecheck
+
+# Tests (the second run catches dates that shift with the time zone)
 npm test
+TZ=America/New_York npm test
+
+# Re-run tests on every change
+npm run test:watch
+
+# Rebuild the hero portrait files after replacing src/assets/images/selfie.jpg
+npm run generate-portrait
+
+# Rebuild src/app/favicon.ico after changing src/app/icon.svg
+npm run generate-favicons
 ```
 
-Node 20+ is recommended.
+Node 24 (`.nvmrc`; `package.json` requires `>=24`).
 
 ---
 
@@ -69,13 +84,18 @@ src/
 │   ├── experience/page.tsx     # Career timeline
 │   └── cv/page.tsx             # Web resume + PDF download
 │
+├── assets/                     # Build-time sources, never served
+│   ├── fonts/                  # .ttf files for the share image
+│   └── images/selfie.jpg       # Source of the portrait files in public/images/portrait/
+│
 ├── components/
 │   ├── layout/                 # Header, MobileMenu, Footer, Container
-│   ├── home/                   # Hero, Currently, CareerGlance, TimelineRow, ContactBand
+│   ├── home/                   # Hero, Currently, CareerGlance, LatestPosts, TimelineRow, ContactBand
 │   ├── blog/                   # PostCard, PostList, EmptyState, mdx/ (Callout)
-│   ├── experience/             # ExperienceTimeline, ExperienceEntry, RoleCard, HighlightList, Duration
+│   ├── experience/             # ExperienceTimeline, ExperienceEntry, RoleCard, HighlightList, HighlightDisclosure, Duration, LiveDuration
 │   ├── cv/                     # ResumeSection, DownloadButton
-│   └── ui/                     # Button, TextLink, Tag, SectionHeader, SkipLink, SocialLinks, ThemeToggle, AnimatedSection
+│   ├── seo/                    # JsonLd, structuredData (schema.org data)
+│   └── ui/                     # Button, TextLink, Tag, SectionHeader, SkipLink, SocialLinks, ThemeToggle, AnimatedSection, icons, useMounted
 │
 ├── content/
 │   ├── blog/                   # MDX blog posts
@@ -83,13 +103,15 @@ src/
 │   └── experience.json         # Professional history + education
 │
 ├── lib/
-│   ├── blog.ts                 # Local MDX posts, merged with Substack posts by getAllBlogPosts()
-│   ├── rss.ts                  # Fetches the Substack feed at build time
-│   ├── experience.ts           # Loads experience.json
-│   ├── dates.ts                # Date ranges and durations (safe for client components)
+│   ├── blog.ts                 # Local MDX posts, validated; merged with Substack posts by getAllBlogPosts() (server-only)
+│   ├── rss.ts                  # Fetches the Substack feed at build time (server-only)
+│   ├── experience.ts           # Loads and validates experience.json (server-only)
+│   ├── dates.ts                # Date ranges and durations, in UTC (safe for client components)
 │   ├── constants.ts            # siteConfig, socialLinks, navItems
-│   ├── metadata.ts             # Shared Open Graph metadata
-│   └── tokens.ts               # Light-theme colours for the build-time share image
+│   ├── metadata.ts             # createPageMetadata(): title, canonical, Open Graph and Twitter for every route
+│   ├── tokens.ts               # Light-theme colours for the build-time share image
+│   ├── __fixtures__/           # Sample posts and data for the tests
+│   └── *.test.ts               # Library tests
 │
 ├── styles/
 │   └── globals.css             # Tailwind v4 @theme, CSS variables, dark mode, print styles
@@ -97,7 +119,24 @@ src/
 └── types/
     ├── blog.ts                 # Frontmatter, Post
     └── experience.ts           # Company, Role, Education, ExperienceData
+
+test/
+├── helpers/matchMedia.ts       # matchMedia stand-in for jsdom
+└── stubs/server-only.ts        # Empty stand-in for the server-only package in tests
+
+scripts/
+├── generate-portrait.mjs       # src/assets/images/selfie.jpg → public/images/portrait/
+├── generate-favicons.mjs       # src/app/icon.svg → src/app/favicon.ico
+└── prune-blog-placeholder.mjs  # postbuild: removes out/blog/_none* (see Blog Placeholder below)
+
+public/
+├── _headers                    # Security headers and caching rules (Cloudflare)
+├── robots.txt
+├── images/portrait/            # AVIF, WebP and JPEG hero portraits
+└── pdf/JBrittonCV.pdf          # CV download
 ```
+
+Component tests (`*.test.tsx`) sit next to the component they cover. Root config: `vitest.config.mts`, `vitest.setup.ts`, `wrangler.toml`, `.nvmrc`.
 
 ---
 
@@ -108,9 +147,11 @@ src/
 | `/` | Homepage — animated hero, social links, latest 3 blog posts |
 | `/blog` | Blog index — local and Substack posts, newest first |
 | `/blog/[slug]` | Individual blog post — MDX rendered with prose styling |
-| `/experience` | Career timeline — alternating layout on desktop, stacked on mobile |
+| `/experience` | Career timeline — dates, a rail that draws as you scroll, and role cards; on mobile the dates sit above each card |
 | `/cv` | Web resume with PDF download button, print-friendly CSS |
 | `/sitemap.xml` | Auto-generated sitemap |
+| `/robots.txt` | Allows everything and points at the sitemap (`public/robots.txt`) |
+| `/opengraph-image` | Share image, rendered at build time; one image serves Open Graph and Twitter |
 
 ---
 
@@ -142,13 +183,19 @@ code blocks, tables (via remark-gfm), and custom components like:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `title` | string | Yes | Post title |
-| `date` | string | Yes | ISO date (`YYYY-MM-DD`). Used for sorting and display. |
+| `date` | string | Yes | A real calendar day, `YYYY-MM-DD` (an unquoted date works too). Used for sorting and display. |
 | `excerpt` | string | Yes | Short description for cards and meta tags |
 | `tags` | string[] | Yes | Tag labels shown as orange pills |
-| `published` | boolean | Yes | Set `false` to keep as draft (excluded from build) |
-| `coverImage` | string | No | Path relative to `/public/images/blog/` |
+| `published` | boolean | Yes | `true` or `false`, without quotes. `false` keeps it as a draft: no page, not listed, not in the sitemap |
+| `coverImage` | string | No | Reserved. It's checked as a string, but no page shows it yet |
+
+The file name is the post's URL slug and must match `[a-z0-9-]+`. Every `.mdx` file is validated, drafts included, so a broken draft fails the build and the error names the file.
 
 Posts are sorted by date (newest first). Reading time is calculated automatically at 200 words/minute.
+
+### Blog Placeholder
+
+Next.js fails a static export when `/blog/[slug]` has no routes to build, which is the case while every post is a draft. In that case the route returns a placeholder slug, `_none`, and `scripts/prune-blog-placeholder.mjs` (the `postbuild` step) deletes it from `out/` so it never deploys. Once a post is published there is nothing to prune.
 
 ### Updating Experience Data
 
@@ -161,7 +208,7 @@ Edit `src/content/experience.json`. The schema:
       "title": "Head of Engineering",
       "company": { "name": "Cuvva", "url": "https://www.cuvva.com" },
       "startDate": "2023-01",    // YYYY or YYYY-MM
-      "endDate": null,           // null = "Present"
+      // no "endDate": a role without one is current and shows as "Present"
       "location": "London, UK",
       "description": "Leading engineering across...",
       "highlights": ["Led migration to...", "Grew team from..."],
@@ -181,9 +228,13 @@ Edit `src/content/experience.json`. The schema:
 }
 ```
 
+Leave out `url`, `logo` and `endDate` rather than setting them to `null`: `null` fails validation. The build checks the whole file (`validateExperience()` in `src/lib/experience.ts`), and the error names the field that's wrong.
+
 ### Replacing the CV PDF
 
 Drop the new file at `public/pdf/JBrittonCV.pdf` (same filename). The download button and link will pick it up automatically.
+
+The current PDF still links to `https://britton.app` inside the document. Fix that in the source document before the next export.
 
 ---
 
@@ -211,6 +262,7 @@ Use the semantic utilities (e.g. `text-text-primary`, `bg-surface`, `border-bord
 - **Grouping**: By feature area (`blog/`, `experience/`, `cv/`, `home/`, `layout/`, `ui/`)
 - **Server by default**: All components are server components unless they need client features
 - **Client components**: Add `"use client"` only when using React hooks or browser APIs
+- **Server-only code**: `lib/blog.ts`, `lib/rss.ts` and `lib/experience.ts` import `server-only`. A client component can't import them; shared pure helpers go in `lib/dates.ts`
 - **Props**: Define interfaces inline in the component file. Use shared types from `src/types/` when the type is used across multiple components.
 - **Icons**: SVG elements inline — no external icon libraries
 
@@ -219,7 +271,7 @@ Use the semantic utilities (e.g. `text-text-primary`, `bg-surface`, `border-bord
 | Component | Path | Description |
 |---|---|---|
 | `Container` | `layout/Container.tsx` | Max-width wrapper (`max-w-reading`, or `width="wide"`) |
-| `Header` / `MobileMenu` | `layout/` | One nav; collapses into a panel under 640px |
+| `Header` / `MobileMenu` | `layout/` | One nav; collapses into a panel below 40rem (640px at the default text size) |
 | `Footer` | `layout/Footer.tsx` | © year and social text links |
 | `SkipLink` | `ui/SkipLink.tsx` | Skip to main content |
 | `Button` / `TextLink` | `ui/` | Call-to-action buttons (all states) and arrow links |
@@ -228,6 +280,9 @@ Use the semantic utilities (e.g. `text-text-primary`, `bg-surface`, `border-bord
 | `SocialLinks` | `ui/SocialLinks.tsx` | Row of social media SVG icons |
 | `ThemeToggle` | `ui/ThemeToggle.tsx` | Dark/light toggle with crossfade |
 | `ExperienceTimeline` / `ExperienceEntry` | `experience/` | Experience page timeline that draws with scroll |
+| `HighlightList` / `HighlightDisclosure` | `experience/` | Role bullets; a "Show more" toggle only when some are over the limit, and every bullet is in the server HTML |
+| `Duration` / `LiveDuration` | `experience/` | Role length; a "Present" role is recalculated in the browser |
+| `JsonLd` | `seo/JsonLd.tsx` | Renders schema.org structured data |
 
 ---
 
@@ -235,9 +290,11 @@ Use the semantic utilities (e.g. `text-text-primary`, `bg-surface`, `border-bord
 
 ### Cloudflare Workers (CI/CD)
 
-`.github/workflows/deploy.yml` runs on every pull request and every push to `main`. It runs `npm ci`, `npm run lint`, `npm test` and `npm run build`; on `main` it then runs `wrangler deploy`, which uploads `out/` as the static assets of the `jbritton` Worker (see `wrangler.toml`). A failing check stops the deploy.
+`.github/workflows/deploy.yml` is the only production deployer. It runs on every pull request, every push to `main`, a daily schedule (06:17 UTC) and manual runs. Each run does `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `TZ=America/New_York npm test` and `npm run build`. Pushes to `main`, the schedule and manual runs then deploy the verified `out/` artifact with `wrangler deploy`, which uploads it as the static assets of the `jbritton` Worker (see `wrangler.toml`). A failing check stops the deploy; pull requests never deploy.
 
-Cloudflare's Workers Builds integration also builds every branch and posts a preview link on each pull request.
+The daily run rebuilds the site so new Substack posts appear without a commit. Run the workflow by hand with `allow_rss_fallback` to deploy while the Substack feed is down.
+
+Cloudflare's Workers Builds integration only builds pull request previews. Actions are pinned to commit SHAs, and Dependabot opens the PRs that update them.
 
 **Required GitHub secrets:**
 
@@ -255,10 +312,16 @@ npx wrangler deploy
 
 ### Headers
 
-`public/_headers` sets the security headers, a one-year cache on hashed files under `/_next/static/`, and the content type of the share images.
+`public/_headers` sets the security headers (an enforced Content Security Policy, HSTS for one year without `includeSubDomains`, cross-origin isolation headers), a one-year immutable cache on hashed files under `/_next/static/`, a day of caching plus stale-while-revalidate for the portrait, PDF, favicons and share image, and the content type and cross-origin policy of `/opengraph-image`. The CSP allows `'unsafe-inline'` for scripts and styles because the static export inlines its payload. The comments in the file explain each rule.
+
+`wrangler.toml` serves `out/` with `html_handling = "drop-trailing-slash"` and `not_found_handling = "404-page"`.
 
 ---
 
 ## Substack Posts
 
-`src/lib/rss.ts` reads the Substack feed at build time, and `getAllBlogPosts()` merges those posts with the local MDX posts; Substack posts link out to Substack. If the feed can't be fetched, the build carries on with local posts only. New Substack posts appear after the next build, so for automatic updates add a scheduled rebuild (a GitHub Actions cron, for example).
+`src/lib/rss.ts` reads the Substack feed at build time, and `getAllBlogPosts()` merges those posts with the local MDX posts; Substack posts link out to Substack. The fetch has an 8-second timeout, runs once per build, and keeps only `https` links on `brittonj.substack.com`.
+
+If the feed can't be fetched, the result depends on `RSS_REQUIRED`. CI sets `RSS_REQUIRED=1` on every run except pull requests, and then the build fails rather than ship a site without Substack posts (set `ALLOW_RSS_FALLBACK=1`, or run the workflow by hand with `allow_rss_fallback`, to override it). Without `RSS_REQUIRED`, such as a local build, it warns and carries on with local posts only.
+
+New Substack posts appear after the next build. The daily scheduled deploy provides one.

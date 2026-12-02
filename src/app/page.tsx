@@ -9,17 +9,15 @@ import AnimatedSection from "@/components/ui/AnimatedSection";
 import { getAllBlogPosts } from "@/lib/blog";
 import { getExperience } from "@/lib/experience";
 import { siteConfig } from "@/lib/constants";
-import { baseOpenGraph, homeTitle } from "@/lib/metadata";
+import { createPageMetadata, homeTitle } from "@/lib/metadata";
+import JsonLd from "@/components/seo/JsonLd";
+import { siteStructuredData } from "@/components/seo/structuredData";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: { absolute: homeTitle },
-  openGraph: { ...baseOpenGraph, title: homeTitle },
-  twitter: {
-    card: "summary_large_image",
-    title: homeTitle,
-    description: siteConfig.description,
-  },
-};
+  description: siteConfig.description,
+  path: "/",
+});
 
 export default async function Home() {
   const posts = await getAllBlogPosts();
@@ -28,6 +26,7 @@ export default async function Home() {
 
   return (
     <Container>
+      <JsonLd data={siteStructuredData()} />
       <Hero />
       <div aria-hidden="true" className="flex items-center justify-center gap-3 pb-12">
         <div className="h-px w-12 bg-border" />

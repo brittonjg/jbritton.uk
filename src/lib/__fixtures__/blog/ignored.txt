@@ -1,0 +1,1 @@
+Not an .mdx file, so the loader must skip it.

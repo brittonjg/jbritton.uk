@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Container from "@/components/layout/Container";
 import PostList from "@/components/blog/PostList";
 import { getAllBlogPosts } from "@/lib/blog";
+import { createPageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
-  title: "Blog",
+export const metadata: Metadata = createPageMetadata({
+  title: "Writing",
   description:
     "Writing about engineering leadership, technology, and building teams.",
-};
+  path: "/blog",
+});
 
 export default async function BlogPage() {
   const posts = await getAllBlogPosts();

@@ -5,6 +5,11 @@ const config = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
+    rules: {
+      "react/jsx-no-target-blank": "error",
+    },
+  },
+  {
     ignores: ["**/.next/**", "**/out/**", "**/node_modules/**", "public/**", ".claude/**"],
   },
 ];

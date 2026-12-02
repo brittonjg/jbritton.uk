@@ -1,9 +1,18 @@
+const jobTitle = "Head of Engineering";
+const company = "Cuvva";
+
 export const siteConfig = {
   name: "James Britton",
-  title: "Head of Engineering @ Cuvva",
-  description:
-    "Head of Engineering at Cuvva. Building teams that ship great products",
+  jobTitle,
+  company,
+  companyUrl: "https://www.cuvva.com",
+  /** Short form, e.g. under the name on the CV. */
+  title: `${jobTitle} @ ${company}`,
+  /** Sentence form, e.g. "Head of Engineering at Cuvva". */
+  role: `${jobTitle} at ${company}`,
+  description: `${jobTitle} at ${company}. Building teams that ship great products`,
   url: "https://jbritton.uk",
+  locale: "en_GB",
 };
 
 export const linkedInUrl = "https://www.linkedin.com/in/jgbritton/";

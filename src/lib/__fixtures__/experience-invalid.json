@@ -1,0 +1,20 @@
+{
+  "roles": [
+    {
+      "title": "Engineer",
+      "company": { "name": "Good Co", "url": "https://example.com" },
+      "startDate": "2020-01",
+      "location": "London, UK",
+      "description": "A valid role."
+    },
+    {
+      "title": "Former Engineer",
+      "company": { "name": "Null Co", "url": null },
+      "startDate": "2018-01",
+      "endDate": "2019-12",
+      "location": "London, UK",
+      "description": "The url is null, which the contract no longer allows."
+    }
+  ],
+  "education": []
+}

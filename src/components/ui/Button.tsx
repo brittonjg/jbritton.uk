@@ -13,12 +13,17 @@ interface ButtonProps {
   download?: boolean;
   /** Links get aria-disabled="true"; buttons get the disabled attribute. */
   disabled?: boolean;
-  /** Shows a spinner, swaps the label for `loadingLabel` and sets aria-busy. */
+  /**
+   * Shows a spinner, swaps the label for `loadingLabel` and sets aria-busy.
+   * Links and buttons both stay focusable with aria-disabled="true" while
+   * loading, so focus doesn't drop out of the page mid-action.
+   */
   loading?: boolean;
   /** The "-ing" form of the label, e.g. "Sending" for "Send". */
   loadingLabel?: string;
   type?: "button" | "submit";
-  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  /** Called on click. Works on buttons and on links (not while disabled or loading). */
+  onClick?: React.MouseEventHandler<HTMLElement>;
   className?: string;
 }
 
@@ -28,7 +33,8 @@ interface ButtonProps {
  * focus    2px accent outline, 2px offset (global :focus-visible)
  * pressed  scale(0.98) over duration-fast (.press)
  * disabled disabled-surface fill, disabled-text label
- * loading  16px spinner before an "-ing" label, aria-busy="true"
+ * loading  16px spinner before an "-ing" label, aria-busy="true", still
+ *          focusable (aria-disabled, no click handler) as button and link
  */
 const base =
   "press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md text-button transition duration-fast";
@@ -119,6 +125,10 @@ export default function Button({
         role="link"
         aria-disabled="true"
         aria-busy={loading || undefined}
+        // An anchor with no href isn't focusable on its own. While loading it
+        // joins the tab order, like the <button> variant does; a disabled one
+        // stays out of it, like a disabled <button>.
+        tabIndex={loading && !disabled ? 0 : undefined}
         className={classes}
       >
         {content}
@@ -131,16 +141,18 @@ export default function Button({
       <a
         href={href}
         className={classes}
+        onClick={onClick}
         {...(download ? { download: true } : {})}
         {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       >
         {content}
+        {external && <span className="sr-only"> (opens in a new tab)</span>}
       </a>
     );
   }
 
   return (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} onClick={onClick}>
       {content}
     </Link>
   );

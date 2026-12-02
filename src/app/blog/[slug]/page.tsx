@@ -6,7 +6,11 @@ import Container from "@/components/layout/Container";
 import Tag from "@/components/ui/Tag";
 import TextLink from "@/components/ui/TextLink";
 import { mdxComponents } from "@/components/blog/mdx";
-import { getAllSlugs, getPostBySlug, formatDate } from "@/lib/blog";
+import { getAllSlugs, getPostBySlug } from "@/lib/blog";
+import { formatDate } from "@/lib/dates";
+import { createPageMetadata } from "@/lib/metadata";
+import JsonLd from "@/components/seo/JsonLd";
+import { blogPostingStructuredData } from "@/components/seo/structuredData";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -14,8 +18,22 @@ interface PageProps {
 
 export const dynamicParams = false;
 
+/*
+ * Next fails a static export when generateStaticParams() returns [] ("at least
+ * one route must be generated"), which is the case while every post is a
+ * draft. So with no published posts we return one placeholder slug. It can't
+ * match a real post: slugs are [a-z0-9-]+, so getPostBySlug("_none") is null
+ * and the page renders notFound() (a noindex page at /blog/_none; the sitemap
+ * and the blog list never link it). Drafts get no page at all. Once a post is
+ * published the placeholder disappears.
+ */
+const NO_POSTS_PLACEHOLDER_SLUG = "_none";
+
 export function generateStaticParams() {
-  return getAllSlugs().map((slug) => ({ slug }));
+  const slugs = getAllSlugs();
+  return (slugs.length > 0 ? slugs : [NO_POSTS_PLACEHOLDER_SLUG]).map(
+    (slug) => ({ slug }),
+  );
 }
 
 export async function generateMetadata({
@@ -25,10 +43,14 @@ export async function generateMetadata({
   const post = getPostBySlug(slug);
   if (!post) return {};
 
-  return {
+  return createPageMetadata({
     title: post.frontmatter.title,
     description: post.frontmatter.excerpt,
-  };
+    path: `/blog/${slug}`,
+    type: "article",
+    publishedTime: post.frontmatter.date,
+    tags: post.frontmatter.tags,
+  });
 }
 
 export default async function BlogPost({ params }: PageProps) {
@@ -39,6 +61,15 @@ export default async function BlogPost({ params }: PageProps) {
 
   return (
     <Container>
+      <JsonLd
+        data={blogPostingStructuredData({
+          slug,
+          title: post.frontmatter.title,
+          excerpt: post.frontmatter.excerpt,
+          date: post.frontmatter.date,
+          tags: post.frontmatter.tags,
+        })}
+      />
       <article className="py-16">
         <TextLink href="/blog" arrow="back">
           Back to writing
@@ -66,7 +97,7 @@ export default async function BlogPost({ params }: PageProps) {
 
         <hr className="my-8 border-border" />
 
-        <div className="prose prose-neutral prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:text-accent prose-a:no-underline hover:prose-a:text-accent-hover prose-blockquote:border-accent-decor prose-blockquote:not-italic">
+        <div className="prose prose-neutral prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:tracking-tight prose-p:leading-relaxed prose-a:text-accent prose-a:no-underline prose-a:hover:text-accent-hover prose-blockquote:border-accent-decor prose-blockquote:not-italic">
           <MDXRemote
             source={post.content}
             components={mdxComponents}

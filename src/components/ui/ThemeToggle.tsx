@@ -1,11 +1,12 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { flushSync } from "react-dom";
+import { useMounted } from "./useMounted";
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void) => unknown;
+  startViewTransition?: (callback: () => void) => { finished: Promise<void> };
 };
 
 /*
@@ -16,10 +17,11 @@ type ViewTransitionDocument = Document & {
  */
 export default function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- mount detection to avoid hydration mismatch with next-themes
-  useEffect(() => setMounted(true), []);
+  // resolvedTheme is unknown on the server, so the label waits for mount
+  const mounted = useMounted();
+  // True while a View Transition runs. The icons' own transition would race
+  // the transition's live "after" snapshot, so it is switched off meanwhile.
+  const [switching, setSwitching] = useState(false);
 
   const next = resolvedTheme === "dark" ? "light" : "dark";
   const label = mounted ? `Switch to ${next} theme` : "Switch theme";
@@ -38,14 +40,19 @@ export default function ThemeToggle() {
     const doc = document as ViewTransitionDocument;
     // The crossfade is opacity only, so it stays under reduced motion.
     if (doc.startViewTransition) {
-      doc.startViewTransition(applyTheme);
+      // Render the icons without their transition before the old snapshot is taken
+      flushSync(() => setSwitching(true));
+      const transition = doc.startViewTransition(applyTheme);
+      const done = () => setSwitching(false);
+      transition.finished.then(done, done);
     } else {
       applyTheme();
     }
   }
 
-  const iconBase =
-    "absolute inset-0 m-auto size-5 transition duration-base motion-reduce:transition-none";
+  const iconBase = `absolute inset-0 m-auto size-5 ${
+    switching ? "" : "transition duration-base motion-reduce:transition-none"
+  }`;
 
   return (
     <button
