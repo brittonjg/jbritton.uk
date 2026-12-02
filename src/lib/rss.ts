@@ -4,8 +4,10 @@ const SUBSTACK_URL = "https://brittonj.substack.com/feed";
 const SUBSTACK_HOST = "brittonj.substack.com";
 const FETCH_TIMEOUT_MS = 8_000;
 const EXCERPT_MAX_LENGTH = 200;
-// Substack answers 403 to Node's default `User-Agent` from cloud runners, so
-// identify the build as a feed reader and ask for RSS.
+// Identify the build as a feed reader and ask for RSS. Substack still answers
+// 403 to GitHub's runners with these headers (December 2026): it blocks the
+// network, not the client, so CI relies on ALLOW_RSS_FALLBACK until there's
+// another route to the feed.
 const FETCH_HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; jbritton.uk-build/1.0; +https://jbritton.uk)",
   Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",

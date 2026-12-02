@@ -54,6 +54,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
   vi.stubEnv("RSS_REQUIRED", "");
   vi.stubEnv("ALLOW_RSS_FALLBACK", "");
 });
