@@ -42,6 +42,14 @@ Node 24 (`.nvmrc`; `engines` in `package.json` requires `>=24`).
 - `wrangler.toml` serves `out/` with `html_handling = "drop-trailing-slash"` and `not_found_handling = "404-page"`.
 - Headers live in `public/_headers`: security headers on every response (an enforced CSP, HSTS for one year without `includeSubDomains`, COOP and CORP), a one-year immutable cache on `/_next/static/`, and a day plus stale-while-revalidate on the portrait, PDF, favicons and share image. The CSP allows `'unsafe-inline'` for scripts and styles because the static export inlines its payload and the pages don't hydrate without it. `/opengraph-image` gets `Content-Type: image/png` and `Cross-Origin-Resource-Policy: cross-origin`. The file's comments say why each rule is there.
 
+### Error Monitoring (Sentry)
+
+- `src/instrumentation-client.ts` starts `@sentry/nextjs` in the browser: errors, 10% of page traces and `console.warn`/`console.error` logs. There is no server or edge config, because nothing runs on a server. Reports go to the `jbritton/jbritton-uk` project (EU region).
+- `src/app/global-error.tsx` reports render errors and shows a reload page. It replaces the root layout, so it has no header or web fonts.
+- `dataCollection` turns off IP addresses, cookies, request bodies and query strings, and keeps only the user agent header. Leaving a category out turns it on.
+- The Sentry host is in the CSP's `connect-src` (`public/_headers`). `src/lib/csp.test.ts` fails if it stops matching the DSN.
+- `withSentryConfig` in `next.config.ts` uploads source maps when the `SENTRY_AUTH_TOKEN` repository secret is set, then deletes them, so `out/` never holds a `.map` file. Pull requests don't get the token.
+
 ## Architecture
 
 ### Static Export
@@ -67,7 +75,7 @@ The site uses `output: "export"` in `next.config.ts`. This means:
   - React hooks (`useState`, `useEffect`, `usePathname`, etc.)
   - Browser APIs (`window`, `document`, `localStorage`)
   - next-themes (`useTheme` hook)
-- Client components: `Header.tsx`, `AnimatedSection.tsx`, `ThemeToggle.tsx`, `experience/ExperienceTimeline.tsx`, `experience/HighlightDisclosure.tsx`, `experience/LiveDuration.tsx`
+- Client components: `app/global-error.tsx`, `Header.tsx`, `AnimatedSection.tsx`, `ThemeToggle.tsx`, `experience/ExperienceTimeline.tsx`, `experience/HighlightDisclosure.tsx`, `experience/LiveDuration.tsx`
 - `Duration` and `HighlightList` are server components. Each renders a client one only when it's needed: `LiveDuration` for a "Present" role, `HighlightDisclosure` for a list longer than `visibleCount`.
 - `ui/useMounted.ts` is the hook for "false on the server and during hydration, true after" (built on `useSyncExternalStore`).
 - `lib/blog.ts`, `lib/rss.ts` and `lib/experience.ts` start with `import "server-only"`, so importing one from a client component fails the build. Pure helpers a client component needs live in `lib/dates.ts`, which imports no data and no `fs`.
@@ -274,6 +282,7 @@ Every `.mdx` file is validated, drafts included, so a broken draft fails the bui
 | Change site metadata | `src/lib/constants.ts` → `siteConfig` |
 | Change a page's title, description or share card | `src/lib/metadata.ts` → `createPageMetadata()` |
 | Change headers or caching | `public/_headers` |
+| Change error monitoring | `src/instrumentation-client.ts` |
 | Change the checks or the deploy | `.github/workflows/deploy.yml` |
 | Change nav links | `src/lib/constants.ts` → `navItems` |
 | Change social links | `src/lib/constants.ts` → `socialLinks` |
