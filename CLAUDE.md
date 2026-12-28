@@ -44,9 +44,10 @@ Node 24 (`.nvmrc`; `engines` in `package.json` requires `>=24`).
 
 ### Error Monitoring (Sentry)
 
-- `src/instrumentation-client.ts` starts `@sentry/nextjs` in the browser: errors, 10% of page traces and `console.warn`/`console.error` logs. There is no server or edge config, because nothing runs on a server. Reports go to the `jbritton/jbritton-uk` project (EU region).
+- `src/instrumentation-client.ts` starts `@sentry/nextjs` in the browser: errors and 10% of page traces. There is no server or edge config, because nothing runs on a server. Reports go to the `jbritton/jbritton-uk` project (EU region).
 - `src/app/global-error.tsx` reports render errors and shows a reload page. It replaces the root layout, so it has no header or web fonts.
 - `dataCollection` turns off IP addresses, cookies, request bodies and query strings, and keeps only the user agent header. Leaving a category out turns it on.
+- Console output isn't captured, because Sentry would send it unfiltered. Error messages are sent as written, so never put personal data or secrets in one.
 - The Sentry host is in the CSP's `connect-src` (`public/_headers`). `src/lib/csp.test.ts` fails if it stops matching the DSN.
 - `withSentryConfig` in `next.config.ts` uploads source maps when the `SENTRY_AUTH_TOKEN` repository secret is set, then deletes them, so `out/` never holds a `.map` file. Pull requests don't get the token.
 
