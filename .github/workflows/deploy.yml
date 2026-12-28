@@ -53,7 +53,11 @@ jobs:
       - run: npm test
       # Dates must not shift with the runner's time zone.
       - run: TZ=America/New_York npm test
+      # The token uploads source maps to Sentry. Pull requests don't get it,
+      # and the build works without it.
       - run: npm run build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

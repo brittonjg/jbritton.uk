@@ -4,7 +4,7 @@
 # rule that must replace a header first detaches it with `! Header-Name`.
 
 # Security headers for every response. The site takes no input and loads no
-# third-party resources, so these cost nothing and close off framing, MIME
+# third-party resources (it only sends error reports to Sentry), so these cost nothing and close off framing, MIME
 # sniffing, referrer leaks and cross-origin embedding.
 #
 # - HSTS: one year. `includeSubDomains` is left out until every subdomain of
@@ -23,13 +23,15 @@
 #     of the policy still blocks third-party scripts, styles, images, fonts,
 #     connections, plugins, framing and base-tag injection.
 #     `data:` in img-src covers inlined image URIs.
+#     connect-src allows one other host: Sentry's ingest address, which must
+#     match the DSN in src/instrumentation-client.ts (csp.test.ts checks).
 /*
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   X-Frame-Options: DENY
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://o4512674750922752.ingest.de.sentry.io; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
 
